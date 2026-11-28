@@ -2,8 +2,8 @@ import threading
 from pathlib import Path
 import uvicorn
 #localhost:8090/docs
-from fastapi import FastAPI, Query
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse, Response
 
 PAGE = Path(__file__).parent / "index.html"
 
@@ -24,6 +24,15 @@ def serve(searchClass, port: int) -> None:
     @app.get("/api/library")
     def library():
         return list(searchClass.library.values())
+
+    # The ZIM's own logo (48x48 PNG), kept in memory since startup. Logos only change with a new ZIM file,
+    # which gets a new name, so browsers may keep them a day.
+    @app.get("/api/zims/{name}/icon")
+    def icon(name: str):
+        if name not in searchClass.icons:
+            raise HTTPException(404, "this ZIM has no logo, or isn't indexed")
+        content, mimetype = searchClass.icons[name]
+        return Response(content, media_type=mimetype, headers={"Cache-Control": "max-age=86400"})
 
     # TODO: limit has multiple duplicates in config.yaml, here, and server.py with conflicting logic
     @app.get("/api/search")

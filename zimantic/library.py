@@ -10,6 +10,7 @@ from libzim.reader import Archive
 # Counter metadata: "mime=count;mime=count...". A mime type can itself contain ";" and "="
 # ('image/svg+xml; charset=utf-8; profile="..."=8460'), so a pair ends at "=<digits>" followed by ";" or the end.
 COUNTER_PAIR = re.compile(r"([a-z]+/.*?)=(\d+)(?=;|$)")
+MAX_ICON = 256 << 10  # bytes; a 48x48 logo is a few KB
 MEDIA_KIND = {"text/html": "pages", "application/pdf": "pdfs", "image": "images", "video": "videos", "audio": "audio"}
 
 
@@ -36,7 +37,25 @@ def media_counts(counter: str) -> dict:
     return counts
 
 
-def library_info(name: str, zim: Archive | None, size: int | None) -> dict:
+def library_icon(zim: Archive | None) -> tuple[bytes, str] | None:
+    """The ZIM's logo as (image bytes, mime type), or None when it has none.
+
+    Kiwix ZIMs carry a 48x48 PNG ("Illustration_48x48@1" metadata), 0.7-5.5 KB on the ZIMs tested, so the
+    server keeps every logo in memory instead of reading the ZIM per request. A ZIM with only other
+    sizes gets its smallest one, skipped if over MAX_ICON.
+    """
+    if zim is None:
+        return None
+    illustrations = zim.get_illustrations_info()  # width, height, scale of each logo the ZIM has
+    if not illustrations:
+        return None
+    best = min(illustrations, key=lambda i: ((i.width, i.scale) != (48, 1.0), i.width * i.scale))
+    item = zim.get_illustration_item_info(best)
+    content = bytes(item.content)
+    return (content, item.mimetype) if len(content) <= MAX_ICON else None
+
+
+def library_info(name: str, zim: Archive | None, size: int | None, icon_url: str | None = None) -> dict:
     """What the search page shows about one ZIM: its title, languages, category, size...
 
     Read once when the server starts. Everything comes from the ZIM's metadata (a few small entries) and
@@ -50,7 +69,7 @@ def library_info(name: str, zim: Archive | None, size: int | None) -> dict:
     """
     info = {"name": name, "title": name, "description": "", "languages": [], "creator": "", "publisher": "",
             "date": "", "flavour": "", "category": "", "tags": [], "articles": None, "media": None,
-            "size": size, "fulltext": False}
+            "size": size, "fulltext": False, "icon_url": icon_url}
     if zim is None:
         return info
 
