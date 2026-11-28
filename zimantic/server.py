@@ -20,6 +20,11 @@ def serve(searchClass, port: int) -> None:
     def zims():
         return list(searchClass.indexes)  
 
+    # One object per searchable ZIM (see library.library_info). Read at startup: no ZIM is touched here.
+    @app.get("/api/library")
+    def library():
+        return list(searchClass.library.values())
+
     # TODO: limit has multiple duplicates in config.yaml, here, and server.py with conflicting logic
     @app.get("/api/search")
     def api_search(q: str, zim: list[str] | None = Query(None), limit: int = Query(searchClass.cfg["results"], ge=1, le=100)):
