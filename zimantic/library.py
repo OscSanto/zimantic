@@ -3,7 +3,14 @@
 Read once when the server starts, so a search never reads it again. Separate from zim.py on purpose:
 importing zim.py shrinks libzim's cache for index builds, which the server shouldn't get.
 """
+import re
+
 from libzim.reader import Archive
+
+# Counter metadata: "mime=count;mime=count...". A mime type can itself contain ";" and "="
+# ('image/svg+xml; charset=utf-8; profile="..."=8460'), so a pair ends at "=<digits>" followed by ";" or the end.
+COUNTER_PAIR = re.compile(r"([a-z]+/.*?)=(\d+)(?=;|$)")
+MEDIA_KIND = {"text/html": "pages", "application/pdf": "pdfs", "image": "images", "video": "videos", "audio": "audio"}
 
 
 def _metadata(zim: Archive, key: str) -> str:
@@ -11,6 +18,22 @@ def _metadata(zim: Archive, key: str) -> str:
     if key not in zim.metadata_keys:
         return ""
     return bytes(zim.get_metadata(key)).decode("utf-8", "replace").strip()
+
+
+def media_counts(counter: str) -> dict:
+    """How many pages, images, videos, audio files and PDFs a ZIM holds, from its Counter metadata.
+
+    The search page uses these to tell video libraries apart from the rest. Images include icons and
+    formulas: "nopic" Wikibooks still lists 142,135 (mostly math SVGs), so the flavour ("maxi", "nopic")
+    says better whether articles have pictures.
+    """
+    counts = {"pages": 0, "images": 0, "videos": 0, "audio": 0, "pdfs": 0}
+    for mime, n in COUNTER_PAIR.findall(counter):
+        mime = mime.split(";")[0].strip()  # "text/html; charset=iso-8859-1" -> "text/html"
+        kind = MEDIA_KIND.get(mime) or MEDIA_KIND.get(mime.split("/")[0])
+        if kind:
+            counts[kind] += int(n)
+    return counts
 
 
 def library_info(name: str, zim: Archive | None, size: int | None) -> dict:
@@ -26,8 +49,8 @@ def library_info(name: str, zim: Archive | None, size: int | None) -> dict:
     (titles, first paragraphs, vectors), so the ZIM is still listed, with only its name.
     """
     info = {"name": name, "title": name, "description": "", "languages": [], "creator": "", "publisher": "",
-            "date": "", "flavour": "", "category": "", "tags": [], "articles": None, "size": size,
-            "fulltext": False}
+            "date": "", "flavour": "", "category": "", "tags": [], "articles": None, "media": None,
+            "size": size, "fulltext": False}
     if zim is None:
         return info
 
@@ -44,6 +67,7 @@ def library_info(name: str, zim: Archive | None, size: int | None) -> dict:
         category=flags.get("category", ""),
         tags=[t for t in tags if not t.startswith("_")],
         articles=zim.article_count,
+        media=media_counts(_metadata(zim, "Counter")),
         fulltext=zim.has_fulltext_index,     # Kiwix's full-text index, used by full-text keyword search
     )
     return info
