@@ -9,12 +9,15 @@ import faiss
 from libzim.search import Query, Searcher
 from libzim.reader import Archive
 
+from .library import library_info
+
 
 class Search:
     def __init__(self, cfg: dict, embedder):
         self.cfg = cfg
         self.embedder = embedder
         self.indexes = {}  # zim name -> (sqlite connection, faiss index, archive, Kiwix full-text searcher)
+        self.library = {}  # zim name -> title, languages, category... for the search page (library.library_info)
 
         # establish sqlite conn to `astronomy.sqlite` containing: title, 1st para, paths, redirect targets, FTS5 title index.
         #FAISS index, conn, libzim's cluster cache should be preserved (file in OS cache (cached vs dry run: ~10ms vs 165ms for reading header AND ~5m vs 40ms for Searcher + query)
@@ -33,6 +36,8 @@ class Search:
             searcher = Searcher(zimArchive) if zimArchive and zimArchive.has_fulltext_index else None #Xapian full text list for the ZIM
             
             self.indexes[db_path.stem] = (db, faissIndex, zimArchive, searcher) 
+            size = zim_path.stat().st_size if zimArchive else None
+            self.library[db_path.stem] = library_info(db_path.stem, zimArchive, size)
 
     def search(self, query: str, zim: list[str] | None = None, limit: int = 20) -> list[dict]:
         names = []
