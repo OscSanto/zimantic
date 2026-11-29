@@ -55,8 +55,8 @@ function resultHTML(x, k, query) {
             <svg class="icon dotsicon"><use href="#i-dots"/></svg></button>${aboutHTML(x, k, l)}</span></div>
       </div>
     </div>
-    <div class="body"><p class="snip">${highlight(x.lead, query)}</p>${x.image ?
-      `<img class="pic" src="${esc(x.image)}" alt="" loading="lazy" decoding="async">` : ""}</div>
+    <p class="snip">${highlight(x.lead, query)}</p>${x.image ?
+      `<img class="pic" src="${esc(x.image)}" alt="" loading="lazy" decoding="async">` : ""}
   </article>`;
 }
 // A picture that fails to load is removed, not shown as a broken image.
