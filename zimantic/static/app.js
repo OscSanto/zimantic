@@ -38,7 +38,8 @@ function aboutHTML(x, k, l) {
 // Titles with "/" (Wikibooks chapters) show their last part; the rest is in the location line.
 function resultHTML(x, k, query) {
   const l = library[x.zim];
-  const source = (l && (l.creator || l.title)) || x.zim;
+  const creator = l && /[\p{L}\p{N}]/u.test(l.creator) ? l.creator : "";  // some ZIMs say "-"
+  const source = creator || (l && l.title) || x.zim;
   const parts = x.title.split("/");
   let path = x.path;
   try { path = decodeURIComponent(path); } catch (e) {}
