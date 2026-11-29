@@ -147,6 +147,28 @@ def page_description(html: bytes) -> str:
     return text[:MAX_LEAD] if len(text) >= MIN_LEAD else ""
 
 
+# The page doesn't say how long the video is; its subtitles do: the last cue ends near the video's end.
+TRACK = re.compile(rb'<track\b[^>]*?\bsrc="([^"]+)"')
+CUE_END = re.compile(rb"-->\s*(?:(\d+):)?(\d{1,2}):(\d{2})[.,]")
+
+
+def video_seconds(zim: Archive, html: bytes, page_path: str) -> int | None:
+    """Length of the page's video in seconds, from the end of its first subtitle file; None without one."""
+    if b"<video" not in html:
+        return None
+    track = TRACK.search(html)
+    if not track:
+        return None
+    path = posixpath.normpath(posixpath.join(posixpath.dirname(page_path), unquote(track[1].decode("utf-8", "ignore"))))
+    if not zim.has_entry_by_path(path):
+        return None
+    ends = CUE_END.findall(bytes(zim.get_entry_by_path(path).get_item().content)[-2000:])
+    if not ends:
+        return None
+    hours, minutes, seconds = ends[-1]
+    return int(hours or 0) * 3600 + int(minutes) * 60 + int(seconds)
+
+
 def storage_order(zim: Archive) -> np.ndarray:
     """Entry ids in the order their content is stored in the file (libzim's iter_efficient).
 
@@ -181,16 +203,17 @@ def storage_order_and_page_sizes(zim: Archive) -> tuple[np.ndarray, np.ndarray]:
 
 
 def read_entry(zim: Archive, i: int):
-    """Return (id, title, lead, path, target_id, image ids) for an HTML page, or None for anything else.
+    """Return (id, title, lead, path, target_id, image ids, video seconds) for an HTML page, or None.
 
     Redirects (real ones, and small meta refresh pages) get lead "" and the
     path and id of the page they point to, so they are searchable by title only.
     image ids: the page's candidate pictures (image_candidates), [] for redirects.
+    video seconds: the length of the page's video (video_seconds), None for pages without one.
     """
     entry = zim.get_entry_by_id(i)
     if entry.is_redirect:
         target = entry.get_redirect_entry()
-        return i, entry.title, "", target.path, target._index, []
+        return i, entry.title, "", target.path, target._index, [], None
     
     item = entry.get_item()
     if not item.mimetype.startswith("text/html"): 
@@ -205,6 +228,7 @@ def read_entry(zim: Archive, i: int):
         if not zim.has_entry_by_path(path):
             return None
         target = zim.get_entry_by_path(path)
-        return i, entry.title, "", target.path, target._index, []
+        return i, entry.title, "", target.path, target._index, [], None
     lead = page_description(html) or first_paragraph(html)
-    return i, entry.title, lead, entry.path, None, image_candidates(zim, html, entry.path)
+    return (i, entry.title, lead, entry.path, None, image_candidates(zim, html, entry.path),
+            video_seconds(zim, html, entry.path))

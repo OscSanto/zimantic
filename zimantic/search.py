@@ -20,6 +20,7 @@ class Search:
         self.library = {}  # zim name -> title, languages, category... for the search page (library.library_info)
         self.icons = {}    # zim name -> (logo bytes, mime type), a few KB each
         self.pictures = set()  # zim names whose index has an images table (built by a version that keeps them)
+        self.videos = set()    # zim names whose index has a videos table (lengths of video pages)
 
         # establish sqlite conn to `astronomy.sqlite` containing: title, 1st para, paths, redirect targets, FTS5 title index.
         #FAISS index, conn, libzim's cluster cache should be preserved (file in OS cache (cached vs dry run: ~10ms vs 165ms for reading header AND ~5m vs 40ms for Searcher + query)
@@ -42,6 +43,8 @@ class Search:
             
             if zimArchive and db.execute("SELECT 1 FROM sqlite_master WHERE name = 'images'").fetchone():
                 self.pictures.add(db_path.stem)
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name = 'videos'").fetchone():
+                self.videos.add(db_path.stem)
             self.indexes[db_path.stem] = (db, faissIndex, zimArchive, searcher) 
             self._add_library(db_path.stem, zimArchive, zim_path, "ready")
 
@@ -133,7 +136,9 @@ class Search:
         top = sorted(score, key=score.get, reverse=True)[:limit]
         for key in top:
             docs[key]["score"] = score[key]
-            docs[key]["image"] = self._picture(key[0], docs[key].pop("row"))
+            rowid = docs[key].pop("row")
+            docs[key]["image"] = self._picture(key[0], rowid)
+            docs[key]["duration"] = self._duration(key[0], rowid)
         for doc in docs.values():
             doc.pop("row", None)
 
@@ -171,6 +176,13 @@ class Search:
         if not image:
             return None
         return f"/api/image?zim={quote(name)}&path={quote(zimArchive.get_entry_by_id(image[0]).path)}"
+
+    def _duration(self, name: str, rowid: int) -> int | None:
+        """Length in seconds of the page's video, or None when the page isn't a video page."""
+        if name not in self.videos:
+            return None
+        found = self.indexes[name][0].execute("SELECT seconds FROM videos WHERE id = ?", (rowid,)).fetchone()
+        return found[0] if found else None
 
     def image(self, name: str, path: str) -> tuple[bytes, str] | None:
         """(bytes, mime type) of an image inside a searched ZIM, or None. Only images: not pages or scripts."""
