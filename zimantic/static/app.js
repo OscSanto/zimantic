@@ -99,6 +99,24 @@ function kindOf(l) {
 }
 let libKind = "all";  // the type chip picked in the panel: shows only those libraries (doesn't turn any on or off)
 
+// How the panel sorts and shows libraries, remembered in this browser.
+const VIEW_KEY = "zimantic.librariesView";
+let libView = (() => { try { return JSON.parse(localStorage.getItem(VIEW_KEY)) || {}; } catch (e) { return {}; } })();
+libView = { sort: libView.sort || "title", list: !!libView.list };
+function saveView() { try { localStorage.setItem(VIEW_KEY, JSON.stringify(libView)); } catch (e) {} }
+const kindRank = l => { const i = KINDS.findIndex(k => k[0] === kindOf(l)[0]); return i < 0 ? KINDS.length : i; };  // Other last
+const SORTS = {  // each sorts by its own key, then by title
+  title: () => 0,
+  kind: (a, b) => kindRank(a) - kindRank(b),
+  language: (a, b) => languageLabel(a).localeCompare(languageLabel(b)),
+  size: (a, b) => (b.size || 0) - (a.size || 0),  // biggest first
+  date: (a, b) => (b.date || "").localeCompare(a.date || ""),  // newest first
+};
+function sortLibraries(libs) {
+  const by = SORTS[libView.sort] || SORTS.title;
+  return libs.sort((a, b) => by(a, b) || a.title.localeCompare(b.title));
+}
+
 /* ---------- Libraries panel (the 3x3 button): tap a library to turn it on or off */
 function libraryTile(l) {
   const on = !off.has(l.name), meta = [languageLabel(l), sizeLabel(l.size)].filter(Boolean).join(" · ");
@@ -106,8 +124,16 @@ function libraryTile(l) {
     ${logoHTML(l)}<span class="t">${esc(l.title)}</span><span class="m">${esc(meta)}</span>
     <svg class="icon tick" aria-hidden="true"><use href="#i-check"/></svg></button>`;
 }
+// List view: one row per library with its type, language, size and date, and a switch.
+function libraryRow(l) {
+  const on = !off.has(l.name);
+  const meta = [kindOf(l)[1], languageLabel(l), sizeLabel(l.size), l.date].filter(Boolean).join(" · ");
+  return `<button type="button" class="tile row" role="switch" aria-checked="${on}" data-name="${esc(l.name)}">
+    ${logoHTML(l)}<span class="rt"><span class="t">${esc(l.title)}</span><span class="m">${esc(meta)}</span></span>
+    <span class="switch" aria-hidden="true"></span></button>`;
+}
 function drawApps() {
-  const all = Object.values(library).sort((a, b) => a.title.localeCompare(b.title));
+  const all = sortLibraries(Object.values(library));
   $("apps-n").textContent = `${onNames().length} of ${all.length} on`;
 
   const counts = {};
@@ -119,8 +145,15 @@ function drawApps() {
     .map(([id, label, n]) => `<button type="button" class="chip" data-kind="${id}" aria-pressed="${id === libKind}">${esc(label)} <span>${n}</span></button>`).join("");
 
   const libs = libKind === "all" ? all : all.filter(l => kindOf(l)[0] === libKind);
-  $("apps-body").innerHTML = `<div class="grid">${libs.map(libraryTile).join("")}</div>`;
+  $("lib-sort").value = libView.sort;
+  $("v-grid").setAttribute("aria-pressed", String(!libView.list));
+  $("v-list").setAttribute("aria-pressed", String(libView.list));
+  $("apps-body").innerHTML = libView.list ? `<div class="rows">${libs.map(libraryRow).join("")}</div>`
+                                          : `<div class="grid">${libs.map(libraryTile).join("")}</div>`;
 }
+$("lib-sort").onchange = () => { libView.sort = $("lib-sort").value; saveView(); drawApps(); };
+$("v-grid").onclick = () => { libView.list = false; saveView(); drawApps(); };
+$("v-list").onclick = () => { libView.list = true; saveView(); drawApps(); };
 $("kind-chips").addEventListener("click", e => {
   const c = e.target.closest(".chip");
   if (c) { libKind = c.dataset.kind; drawApps(); }

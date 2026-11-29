@@ -12,6 +12,8 @@
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
   <symbol id="i-apps" viewBox="0 0 24 24"><circle cx="5" cy="5" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="12" cy="19" r="2"/><circle cx="19" cy="19" r="2"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8"/><circle cx="4.5" cy="12" r=".8"/><circle cx="4.5" cy="18" r=".8"/></symbol>
   <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></symbol>
 </svg>
 
@@ -52,6 +54,17 @@
     <span class="bulk"><button type="button" class="txt" id="all-on">All on</button><button type="button" class="txt" id="all-off">All off</button></span>
   </div>
   <div class="chips" id="kind-chips" role="group" aria-label="Show libraries of one type"></div>
+  <div class="sortrow">
+    <label for="lib-sort">Sort by</label>
+    <select id="lib-sort">
+      <option value="title">Title</option><option value="kind">Type</option><option value="language">Language</option>
+      <option value="size">Size</option><option value="date">Date</option>
+    </select>
+    <span class="viewtog" role="group" aria-label="View">
+      <button type="button" id="v-grid" aria-pressed="true" aria-label="Grid"><svg class="icon"><use href="#i-grid"/></svg></button>
+      <button type="button" id="v-list" aria-pressed="false" aria-label="List"><svg class="icon"><use href="#i-list"/></svg></button>
+    </span>
+  </div>
   <div class="apps-body" id="apps-body"></div>
   <div class="apps-foot"><span id="apps-note">Searches use the libraries that are on.</span><button type="button" class="txt" id="apps-done">Done</button></div>
 </section>

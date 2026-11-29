@@ -146,6 +146,12 @@ body.home .actions { position: absolute; top: calc(12px + env(safe-area-inset-to
 .chip:hover { background: var(--chip) }
 .chip[aria-pressed="true"] { background: var(--sel-ink); border-color: var(--sel-ink); color: var(--raise) }
 .chip[aria-pressed="true"] span { color: inherit; opacity: .8 }
+.sortrow { display: flex; align-items: center; gap: 8px; padding: 0 12px 8px 18px; color: var(--faint); font-size: 13px; flex: none }
+.sortrow select { font: inherit; color: var(--fg); background: var(--chip); border: 0; border-radius: 8px; padding: 4px 8px }
+.viewtog { margin-left: auto; display: flex; gap: 2px; background: var(--chip); border-radius: 18px; padding: 2px }
+.viewtog button { width: 32px; height: 28px; display: grid; place-items: center; border-radius: 14px; color: var(--muted) }
+.viewtog button .icon { width: 16px; height: 16px }
+.viewtog button[aria-pressed="true"] { background: var(--raise); color: var(--fg); box-shadow: 0 1px 3px rgba(0, 0, 0, .15) }
 .apps-body { overflow-y: auto; padding: 4px 10px 8px; min-height: 0 }
 .apps-foot { display: flex; align-items: center; gap: 12px; padding: 10px 12px 12px 18px; border-top: 1px solid var(--line); color: var(--faint); font-size: 12.5px }
 .apps-foot .txt { margin-left: auto }
@@ -163,6 +169,19 @@ body.home .actions { position: absolute; top: calc(12px + env(safe-area-inset-to
 .tile[aria-checked="false"] { opacity: .5 }
 .tile[aria-checked="false"] .logo { filter: grayscale(1) }
 .tile[aria-checked="false"] .tick { opacity: 0; transform: scale(.6) }
+
+/* List view: rows with a switch on the right */
+.rows { display: flex; flex-direction: column; gap: 2px }
+.tile.row { flex-direction: row; align-items: center; gap: 12px; padding: 8px 10px; text-align: left }
+.tile.row .logo { width: 34px; height: 34px } .tile.row .logo img { width: 22px; height: 22px }
+.rt { display: flex; flex-direction: column; min-width: 0; flex: 1 }
+.tile.row .t { -webkit-line-clamp: 1 }
+.tile.row[aria-checked="false"] { opacity: .65 }
+.switch { width: 34px; height: 20px; border-radius: 10px; background: var(--line); position: relative; flex: none; transition: background .15s }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--raise);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .3); transition: transform .15s }
+.tile.row[aria-checked="true"] .switch { background: var(--sel-ink) }
+.tile.row[aria-checked="true"] .switch::after { transform: translateX(14px) }
 
 /* ---------- Narrow screens */
 @media (max-width: 900px) { :root { --rail: 16px } body:not(.home) .brand { width: auto } body:not(.home) .brand-word { display: none }
