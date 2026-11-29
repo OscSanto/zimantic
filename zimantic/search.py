@@ -9,20 +9,27 @@ import faiss
 from libzim.search import Query, Searcher
 from libzim.reader import Archive
 
+from .library import library_icon, library_info
+
 
 class Search:
     def __init__(self, cfg: dict, embedder):
         self.cfg = cfg
         self.embedder = embedder
         self.indexes = {}  # zim name -> (sqlite connection, faiss index, archive, Kiwix full-text searcher)
+        self.library = {}  # zim name -> title, languages, category... for the search page (library.library_info)
+        self.icons = {}    # zim name -> (logo bytes, mime type), a few KB each
 
         # establish sqlite conn to `astronomy.sqlite` containing: title, 1st para, paths, redirect targets, FTS5 title index.
         #FAISS index, conn, libzim's cluster cache should be preserved (file in OS cache (cached vs dry run: ~10ms vs 165ms for reading header AND ~5m vs 40ms for Searcher + query)
+        building = set()
         for db_path in sorted(Path(cfg["index_dir"]).glob("*.sqlite")):
             # check_same_thread -> server's worker threads share db connection, with LOCK: in server.py making them take turns
             db = sqlite3.connect(db_path.resolve().as_uri() + "?mode=ro", uri=True, check_same_thread=False)
             if not db.execute("SELECT 1 FROM meta WHERE key = 'done'").fetchone():
-                continue  # still building
+                building.add(db_path.stem)  # still building: listed below, not searched
+                db.close()
+                continue
 
             faissIndex = faiss.read_index(str(db_path.with_suffix(".faiss")), faiss.IO_FLAG_MMAP_IFC | faiss.IO_FLAG_READ_ONLY)
             if hasattr(faissIndex, "nprobe"): # on flat: no "nprobe", only IV indexes have nprobe
@@ -36,6 +43,23 @@ class Search:
             searcher = Searcher(zimArchive) if zimArchive and zimArchive.has_fulltext_index else None #Xapian full text list for the ZIM
             
             self.indexes[db_path.stem] = (db, faissIndex, zimArchive, searcher) 
+            self._add_library(db_path.stem, zimArchive, zim_path, "ready")
+
+        # ZIMs in zim_dir that can't be searched yet (no index, or one still building) are listed too, so the
+        # search page can say so. Their metadata is read once here; the file isn't kept open.
+        for zim_path in sorted(Path(cfg["zim_dir"]).glob("*.zim")):
+            if zim_path.stem not in self.library:
+                self._add_library(zim_path.stem, Archive(str(zim_path)), zim_path,
+                                  "building" if zim_path.stem in building else "none")
+
+    def _add_library(self, name: str, zim: Archive | None, zim_path: Path, index: str) -> None:
+        """Read what the search page shows about a ZIM (library.library_info), and keep its logo."""
+        size = zim_path.stat().st_size if zim else None
+        icon = library_icon(zim)
+        if icon:
+            self.icons[name] = icon
+        icon_url = f"/api/zims/{quote(name)}/icon" if icon else None  # served by server.py
+        self.library[name] = library_info(name, zim, size, icon_url, index)
 
     @staticmethod
     def _same_zim(db, name: str, zim: Archive) -> bool:

@@ -259,4 +259,45 @@ Restart `serve` after building a new index so it picks it up.
 Each ZIM gets two files in `index_dir`: `<name>.sqlite` (titles, first paragraphs) and
 `<name>.faiss` (vectors). If building index is slow, consider building on a more powerful PC and copying over both files.
 
-JSON API Example: `GET /api/search?q=...&zim=<name>&zim=<name2>&limit=20` (no `zim` = all) and `GET /api/zims`.
+## JSON API
+
+The server reads everything below when it starts, so restart it after building a new index.
+
+| Request | Returns |
+|---|---|
+| `GET /api/search?q=...&zim=<name>&zim=<name2>&limit=20` | results: `title`, `lead`, `zim`, `path`, `url`, `score` (no `zim` = all) |
+| `GET /api/zims` | names of the indexed ZIMs |
+| `GET /api/library` | one object per ZIM in `zim_dir` or `index_dir`, from its own metadata (example below) |
+| `GET /api/zims/<name>/icon` | the ZIM's 48x48 logo (PNG), or 404 if it has none |
+
+```json
+{
+  "name": "wikipedia_en_medicine_maxi_2026-04",
+  "title": "WikiMed Medical Encyclopedia",
+  "description": "The largest medical encyclopedia, from Wikipedia",
+  "languages": ["eng"],
+  "creator": "Wikipedia",
+  "publisher": "openZIM",
+  "date": "2026-04-11",
+  "flavour": "maxi",
+  "category": "wikipedia",
+  "tags": ["wikipedia"],
+  "articles": 362501,
+  "media": {"pages": 102063, "images": 100895, "videos": 0, "audio": 0, "pdfs": 0, "epubs": 0},
+  "size": 2215520569,
+  "fulltext": true,
+  "icon_url": "/api/zims/wikipedia_en_medicine_maxi_2026-04/icon",
+  "index": "ready"
+}
+```
+
+- `languages`: ISO 639-3 codes. A TED ZIM can list 20.
+- `category`: from the ZIM's `_category:` tag (`wikipedia`, `stack_exchange`, `ted`, `wikibooks`...), or `""` without one.
+- `articles`: the ZIM's own article count, which includes redirect pages. `media` counts files by type, from the
+  ZIM's `Counter`. Images include icons and formulas, so `flavour` (`maxi`, `nopic`) tells better whether
+  articles have pictures.
+- `size`: the `.zim` file in bytes. If the `.zim` file is missing, the ZIM is still searchable from its index and
+  listed with only its `name` (`size` and `icon_url` are `null`).
+- `fulltext`: whether the ZIM has Kiwix's full-text index, used by full-text keyword search.
+- `index`: `ready` (searchable), `building` (its index is unfinished) or `none` (in `zim_dir`, not indexed yet).
+  Only `ready` ZIMs are searched; the others are listed so the page can show them.
