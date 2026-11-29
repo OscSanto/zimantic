@@ -26,6 +26,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS docs USING fts5(
 CREATE TABLE IF NOT EXISTS vecs(id INTEGER PRIMARY KEY, v BLOB);  -- float16, dropped once .faiss is written
 -- possible pictures per page (zim.image_candidates), dropped once the images table is written
 CREATE TABLE IF NOT EXISTS image_candidates(id INTEGER, rank INTEGER, image INTEGER);
+CREATE TABLE IF NOT EXISTS videos(id INTEGER PRIMARY KEY, seconds INTEGER);  -- pages with a video: its length
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value);
 -- meta keys: order = "storage" or "id" (reading order); next = position in that order to resume from; done;
 --            zim_uuid = the UUID of the ZIM file it was built from (see build)
@@ -242,6 +243,7 @@ def _save(db, rows, vectors: dict, next_position: int) -> None:
                        [row[:5] for row in rows])
         db.executemany("INSERT INTO image_candidates VALUES (?, ?, ?)",
                        [(row[0], rank, image) for row in rows for rank, image in enumerate(row[5])])
+        db.executemany("INSERT INTO videos VALUES (?, ?)", [(row[0], row[6]) for row in rows if row[6] is not None])
         db.executemany("INSERT INTO vecs VALUES (?, ?)",
                        [(i, v.astype(np.float16).tobytes()) for i, v in vectors.items()])
         db.execute("INSERT OR REPLACE INTO meta VALUES ('next', ?)", (next_position,))
