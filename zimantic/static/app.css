@@ -139,6 +139,13 @@ body.home .actions { position: absolute; top: calc(12px + env(safe-area-inset-to
 .bulk { margin-left: auto; display: flex; gap: 4px }
 .txt { color: var(--sel-ink); font-size: 13px; font-weight: 500; padding: 6px 10px; border-radius: 16px }
 .txt:hover { background: var(--chip) }
+.chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 18px 10px; flex: none }
+.chips::-webkit-scrollbar { display: none }
+.chip { flex: none; padding: 5px 12px; border-radius: 16px; border: 1px solid var(--line); font-size: 13px; color: var(--muted); white-space: nowrap }
+.chip span { color: var(--faint); font-size: 12px }
+.chip:hover { background: var(--chip) }
+.chip[aria-pressed="true"] { background: var(--sel-ink); border-color: var(--sel-ink); color: var(--raise) }
+.chip[aria-pressed="true"] span { color: inherit; opacity: .8 }
 .apps-body { overflow-y: auto; padding: 4px 10px 8px; min-height: 0 }
 .apps-foot { display: flex; align-items: center; gap: 12px; padding: 10px 12px 12px 18px; border-top: 1px solid var(--line); color: var(--faint); font-size: 12.5px }
 .apps-foot .txt { margin-left: auto }

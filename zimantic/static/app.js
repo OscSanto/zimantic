@@ -80,6 +80,25 @@ function sizeLabel(bytes) {
   return Math.max(1, Math.round(bytes / 1e3)) + " KB";
 }
 
+/* ---------- Library types, from the ZIM's _category tag, or its plain tags when it has none (6 of the 37 ZIMs
+   inspected). The panel filters by them; the tabs above the results will too. */
+const KINDS = [
+  // [id, label, _category values, plain tags]
+  ["encyclopedia", "Encyclopedias", ["wikipedia", "vikidia"], ["mdwiki", "medical"]],
+  ["qa", "Q&A", ["stack_exchange"], []],
+  ["video", "Videos", ["ted"], ["youtube"]],
+  ["book", "Books", ["wikibooks", "wikisource", "gutenberg", "books", "education"], ["opentextbooks"]],
+  ["course", "Courses", ["mooc", "phet", "wikiversity"], ["openedx", "freeCodeCamp", "FCC"]],
+  ["reference", "Reference", ["wiktionary", "wikiquote", "wikivoyage", "iFixit"], ["devdocs"]],
+  ["map", "Maps", [], ["maps", "osm"]],
+];
+const OTHER = ["other", "Other"];
+function kindOf(l) {
+  const k = KINDS.find(([, , cats, tags]) => cats.includes(l.category) || tags.some(t => l.tags.includes(t)));
+  return k ? [k[0], k[1]] : OTHER;
+}
+let libKind = "all";  // the type chip picked in the panel: shows only those libraries (doesn't turn any on or off)
+
 /* ---------- Libraries panel (the 3x3 button): tap a library to turn it on or off */
 function libraryTile(l) {
   const on = !off.has(l.name), meta = [languageLabel(l), sizeLabel(l.size)].filter(Boolean).join(" · ");
@@ -88,10 +107,24 @@ function libraryTile(l) {
     <svg class="icon tick" aria-hidden="true"><use href="#i-check"/></svg></button>`;
 }
 function drawApps() {
-  const libs = Object.values(library).sort((a, b) => a.title.localeCompare(b.title));
-  $("apps-n").textContent = `${onNames().length} of ${libs.length} on`;
+  const all = Object.values(library).sort((a, b) => a.title.localeCompare(b.title));
+  $("apps-n").textContent = `${onNames().length} of ${all.length} on`;
+
+  const counts = {};
+  for (const l of all) counts[kindOf(l)[0]] = (counts[kindOf(l)[0]] || 0) + 1;
+  const kinds = [...KINDS, OTHER].filter(([id]) => counts[id]);
+  if (!counts[libKind]) libKind = "all";
+  $("kind-chips").hidden = kinds.length < 2;
+  $("kind-chips").innerHTML = [["all", "All", all.length], ...kinds.map(([id, label]) => [id, label, counts[id]])]
+    .map(([id, label, n]) => `<button type="button" class="chip" data-kind="${id}" aria-pressed="${id === libKind}">${esc(label)} <span>${n}</span></button>`).join("");
+
+  const libs = libKind === "all" ? all : all.filter(l => kindOf(l)[0] === libKind);
   $("apps-body").innerHTML = `<div class="grid">${libs.map(libraryTile).join("")}</div>`;
 }
+$("kind-chips").addEventListener("click", e => {
+  const c = e.target.closest(".chip");
+  if (c) { libKind = c.dataset.kind; drawApps(); }
+});
 let openedWith = "";  // which libraries were on when the panel opened, to rerun the search if that changed
 function openApps(open) {
   $("apps").classList.toggle("open", open);
