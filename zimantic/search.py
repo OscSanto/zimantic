@@ -19,6 +19,7 @@ class Search:
         self.indexes = {}  # zim name -> (sqlite connection, faiss index, archive, Kiwix full-text searcher)
         self.library = {}  # zim name -> title, languages, category... for the search page (library.library_info)
         self.icons = {}    # zim name -> (logo bytes, mime type), a few KB each
+        self.pictures = set()  # zim names whose index has an images table (built by a version that keeps them)
 
         # establish sqlite conn to `astronomy.sqlite` containing: title, 1st para, paths, redirect targets, FTS5 title index.
         #FAISS index, conn, libzim's cluster cache should be preserved (file in OS cache (cached vs dry run: ~10ms vs 165ms for reading header AND ~5m vs 40ms for Searcher + query)
@@ -39,6 +40,8 @@ class Search:
             zimArchive = Archive(str(zim_path)) if zim_path.exists() else None # libzim file handler. reads header and directory pointers
             searcher = Searcher(zimArchive) if zimArchive and zimArchive.has_fulltext_index else None #Xapian full text list for the ZIM
             
+            if zimArchive and db.execute("SELECT 1 FROM sqlite_master WHERE name = 'images'").fetchone():
+                self.pictures.add(db_path.stem)
             self.indexes[db_path.stem] = (db, faissIndex, zimArchive, searcher) 
             self._add_library(db_path.stem, zimArchive, zim_path, "ready")
 
@@ -130,6 +133,9 @@ class Search:
         top = sorted(score, key=score.get, reverse=True)[:limit]
         for key in top:
             docs[key]["score"] = score[key]
+            docs[key]["image"] = self._picture(key[0], docs[key].pop("row"))
+        for doc in docs.values():
+            doc.pop("row", None)
 
 
         return [docs[key] for key in top]
@@ -137,7 +143,7 @@ class Search:
     def _articleRow(self, name: str, rowid: int) -> dict | None:
         db = self.indexes[name][0]
 
-        rowInfo = "SELECT title, lead, path, target FROM docs WHERE rowid = ?"
+        rowInfo = "SELECT title, lead, path, target, rowid FROM docs WHERE rowid = ?"
         row = db.execute(rowInfo, (rowid,)).fetchone()
 
         # real article: target is NULL
@@ -147,8 +153,32 @@ class Search:
         if not row:
             return None
         
-        title, lead, path, _target = row
+        title, lead, path, _target, rowid = row
 
         # serve kiwix clickable title.
         url = f"{self.cfg['kiwix_url'].rstrip('/')}/{quote(name)}/{quote(path)}"
-        return {"title": title, "lead": lead, "zim": name, "path": path, "url": url, "score": 0.0}
+        return {"title": title, "lead": lead, "zim": name, "path": path, "url": url, "score": 0.0, "row": rowid}
+
+    def _picture(self, name: str, rowid: int) -> str | None:
+        """URL of the article's picture (build._write_images), served by /api/image; None if it has none.
+
+        Only looked up for the results returned, not for every candidate: one SQLite lookup each.
+        """
+        if name not in self.pictures:
+            return None
+        db, _, zimArchive, _ = self.indexes[name]
+        image = db.execute("SELECT image FROM images WHERE id = ?", (rowid,)).fetchone()
+        if not image:
+            return None
+        return f"/api/image?zim={quote(name)}&path={quote(zimArchive.get_entry_by_id(image[0]).path)}"
+
+    def image(self, name: str, path: str) -> tuple[bytes, str] | None:
+        """(bytes, mime type) of an image inside a searched ZIM, or None. Only images: not pages or scripts."""
+        zimArchive = self.indexes[name][2] if name in self.indexes else None
+        if not zimArchive or not zimArchive.has_entry_by_path(path):
+            return None
+        entry = zimArchive.get_entry_by_path(path)
+        item = (entry.get_redirect_entry() if entry.is_redirect else entry).get_item()
+        if not item.mimetype.startswith("image/"):
+            return None
+        return bytes(item.content), item.mimetype

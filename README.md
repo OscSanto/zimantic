@@ -269,10 +269,11 @@ The server reads everything below when it starts, so restart it after building a
 
 | Request | Returns |
 |---|---|
-| `GET /api/search?q=...&zim=<name>&zim=<name2>&limit=20` | results: `title`, `lead`, `zim`, `path`, `url`, `score` (no `zim` = all) |
+| `GET /api/search?q=...&zim=<name>&zim=<name2>&limit=20` | results: `title`, `lead`, `zim`, `path`, `url`, `score`, `image` (no `zim` = all) |
 | `GET /api/zims` | names of the indexed ZIMs |
 | `GET /api/library` | one object per ZIM in `zim_dir` or `index_dir`, from its own metadata (example below) |
 | `GET /api/zims/<name>/icon` | the ZIM's 48x48 logo (PNG), or 404 if it has none |
+| `GET /api/image?zim=<name>&path=<path>` | an image from inside the ZIM (only images), the `image` URL of a result. `image` is `null` when the article has no picture |
 
 ```json
 {
