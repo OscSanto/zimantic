@@ -4,8 +4,9 @@ import uvicorn
 #localhost:8090/docs
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
 
-PAGE = Path(__file__).parent / "index.html"
+STATIC = Path(__file__).parent / "static"  # the search page: index.html, app.css, app.js
 
 
 def serve(searchClass, port: int) -> None:
@@ -14,7 +15,9 @@ def serve(searchClass, port: int) -> None:
 
     @app.get("/", include_in_schema=False)
     def page():
-        return FileResponse(PAGE)
+        return FileResponse(STATIC / "index.html")
+
+    app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
     @app.get("/api/zims")
     def zims():

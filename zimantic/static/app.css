@@ -1,0 +1,7 @@
+body{font:16px system-ui,sans-serif;max-width:800px;margin:2rem auto;padding:0 1rem;color:#222}
+form{display:flex;flex-wrap:wrap;gap:.5rem}#q{flex:1;min-width:12rem;padding:.6rem;font-size:1rem}button{padding:.6rem}
+#picker{flex-basis:100%;color:#444}#picker summary{cursor:pointer;padding:.3rem 0}
+#zims{display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))}
+#zims label{display:flex;gap:.5rem;align-items:flex-start;padding:.35rem .4rem;border-radius:4px;cursor:pointer}
+#zims label:hover{background:#f2f2f2}#zims input{margin-top:.2rem}
+.r{border-top:1px solid #ddd;padding:.8rem 0}.r a{font-size:1.1rem}.r small{color:#666}.r p{margin:.3rem 0}
