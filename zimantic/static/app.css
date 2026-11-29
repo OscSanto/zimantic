@@ -166,6 +166,10 @@ body.home .actions { position: absolute; top: calc(12px + env(safe-area-inset-to
 .tile[aria-checked="false"] { opacity: .5 }
 .tile[aria-checked="false"] .logo { filter: grayscale(1) }
 .tile[aria-checked="false"] .tick { opacity: 0; transform: scale(.6) }
+.tile.unready { opacity: .45; cursor: default }
+.tile.unready:hover { background: none }
+.tile.unready .m { font-style: italic }
+.tile.row.unready .switch { visibility: hidden }
 
 /* List view: rows with a switch on the right */
 .rows { display: flex; flex-direction: column; gap: 2px }

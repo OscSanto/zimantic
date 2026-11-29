@@ -63,7 +63,8 @@ const OFF_KEY = "zimantic.librariesOff";
 let off = new Set(loadOff());
 function loadOff() { try { return JSON.parse(localStorage.getItem(OFF_KEY)) || []; } catch (e) { return []; } }
 function saveOff() { try { localStorage.setItem(OFF_KEY, JSON.stringify([...off])); } catch (e) {} }
-const names = () => Object.keys(library);
+const names = () => Object.keys(library).filter(n => library[n].index === "ready");  // the searchable ones
+const STATUS = { building: "Index being built", none: "Not indexed yet" };  // for the others
 const onNames = () => names().filter(n => !off.has(n));
 
 const LANG = (() => { try { return new Intl.DisplayNames([navigator.language, "en"], { type: "language" }); } catch (e) { return null; } })();
@@ -118,23 +119,28 @@ function sortLibraries(libs) {
 }
 
 /* ---------- Libraries panel (the 3x3 button): tap a library to turn it on or off */
+// A library that can't be searched yet (no finished index) is shown greyed out and can't be turned on.
 function libraryTile(l) {
-  const on = !off.has(l.name), meta = [languageLabel(l), sizeLabel(l.size)].filter(Boolean).join(" · ");
-  return `<button type="button" class="tile" role="switch" aria-checked="${on}" data-name="${esc(l.name)}" title="${esc(l.title)}">
+  const ready = l.index === "ready", on = ready && !off.has(l.name);
+  const meta = ready ? [languageLabel(l), sizeLabel(l.size)].filter(Boolean).join(" · ") : STATUS[l.index];
+  return `<button type="button" class="tile${ready ? "" : " unready"}" role="switch" aria-checked="${on}"
+      ${ready ? "" : 'aria-disabled="true"'} data-name="${esc(l.name)}" title="${esc(l.title)}">
     ${logoHTML(l)}<span class="t">${esc(l.title)}</span><span class="m">${esc(meta)}</span>
     <svg class="icon tick" aria-hidden="true"><use href="#i-check"/></svg></button>`;
 }
 // List view: one row per library with its type, language, size and date, and a switch.
 function libraryRow(l) {
-  const on = !off.has(l.name);
-  const meta = [kindOf(l)[1], languageLabel(l), sizeLabel(l.size), l.date].filter(Boolean).join(" · ");
-  return `<button type="button" class="tile row" role="switch" aria-checked="${on}" data-name="${esc(l.name)}">
+  const ready = l.index === "ready", on = ready && !off.has(l.name);
+  const meta = [ready ? kindOf(l)[1] : STATUS[l.index], languageLabel(l), sizeLabel(l.size), l.date].filter(Boolean).join(" · ");
+  return `<button type="button" class="tile row${ready ? "" : " unready"}" role="switch" aria-checked="${on}"
+      ${ready ? "" : 'aria-disabled="true"'} data-name="${esc(l.name)}">
     ${logoHTML(l)}<span class="rt"><span class="t">${esc(l.title)}</span><span class="m">${esc(meta)}</span></span>
     <span class="switch" aria-hidden="true"></span></button>`;
 }
 function drawApps() {
   const all = sortLibraries(Object.values(library));
-  $("apps-n").textContent = `${onNames().length} of ${all.length} on`;
+  const unready = all.length - names().length;
+  $("apps-n").textContent = `${onNames().length} of ${names().length} on` + (unready ? ` · ${unready} not searchable yet` : "");
 
   const counts = {};
   for (const l of all) counts[kindOf(l)[0]] = (counts[kindOf(l)[0]] || 0) + 1;
@@ -172,7 +178,7 @@ $("apps-btn").onclick = () => openApps(!$("apps").classList.contains("open"));
 $("scrim").onclick = $("apps-done").onclick = () => openApps(false);
 $("apps-body").addEventListener("click", e => {
   const t = e.target.closest(".tile");
-  if (!t) return;
+  if (!t || t.classList.contains("unready")) return;
   if (off.has(t.dataset.name)) off.delete(t.dataset.name); else off.add(t.dataset.name);
   saveOff(); drawApps();
 });
