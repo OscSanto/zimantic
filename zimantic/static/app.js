@@ -252,9 +252,10 @@ const MAX_TABS = 5;
 function inLanguage() {  // the libraries that are on and, if a language is picked in Tools, have it
   return onNames().filter(n => !lang || library[n].languages.includes(lang));
 }
-function kindsOn() {
-  const on = new Set(inLanguage().map(n => kindOf(library[n])[0]));
-  return [...KINDS, OTHER].filter(([id]) => on.has(id));
+function kindsOn() {  // [id, label, how many libraries] for each type among them
+  const count = {};
+  for (const n of inLanguage()) { const id = kindOf(library[n])[0]; count[id] = (count[id] || 0) + 1; }
+  return [...KINDS, OTHER].filter(([id]) => count[id]).map(([id, label]) => [id, label, count[id]]);
 }
 function searchedNames() {  // the libraries a search goes to: on, in the language, and of the chosen tab's type
   return inLanguage().filter(n => tab === "all" || kindOf(library[n])[0] === tab);
@@ -275,15 +276,16 @@ function drawTabs() {
   const kinds = kindsOn();
   if (tab !== "all" && !kinds.some(([id]) => id === tab)) tab = "all";
   $("tabs").hidden = kinds.length < 2;  // one type: its tab would only repeat All (Tools stays)
-  const tabHTML = ([id, label]) =>
-    `<button type="button" role="tab" class="tab" data-tab="${id}" aria-selected="${id === tab}">${esc(label)}</button>`;
+  const n = c => ` <span class="n" aria-label="${c} ${c === 1 ? "library" : "libraries"}">${c}</span>`;  // libraries the tab searches
+  const tabHTML = ([id, label, c]) =>
+    `<button type="button" role="tab" class="tab" data-tab="${id}" aria-selected="${id === tab}">${esc(label)}${n(c)}</button>`;
   const shown = kinds.slice(0, MAX_TABS), more = kinds.slice(MAX_TABS);
   const moreOn = more.find(([id]) => id === tab);
-  $("tabs").innerHTML = tabHTML(["all", "All"]) + shown.map(tabHTML).join("") +
+  $("tabs").innerHTML = tabHTML(["all", "All", inLanguage().length]) + shown.map(tabHTML).join("") +
     (more.length ? `<span class="drop"><button type="button" class="tab more" aria-haspopup="menu" aria-expanded="false"
-        aria-selected="${!!moreOn}">${esc(moreOn ? moreOn[1] : "More")}<svg class="icon"><use href="#i-down"/></svg></button>
-        <span class="menu" role="menu">${more.map(([id, label]) =>
-          `<button type="button" role="menuitemradio" data-tab="${id}" aria-checked="${id === tab}">${esc(label)}</button>`).join("")}</span></span>` : "") +
+        aria-selected="${!!moreOn}">${moreOn ? esc(moreOn[1]) + n(moreOn[2]) : "More"}<svg class="icon"><use href="#i-down"/></svg></button>
+        <span class="menu" role="menu">${more.map(([id, label, c]) =>
+          `<button type="button" role="menuitemradio" data-tab="${id}" aria-checked="${id === tab}">${esc(label)}${n(c)}</button>`).join("")}</span></span>` : "") +
     `<span class="ink" aria-hidden="true"></span>`;
   moveInk();
 }

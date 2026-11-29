@@ -96,6 +96,7 @@ body.home .toolrow { display: none }
 .tab:hover { color: var(--fg) }
 .tab[aria-selected="true"] { color: var(--sel-ink); font-weight: 500 }
 .tab .icon { width: 16px; height: 16px }
+.tab .n, .menu .n { color: var(--faint); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums }
 .ink { position: absolute; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--sel-ink);
   transition: left .25s cubic-bezier(.2, 0, 0, 1), width .25s cubic-bezier(.2, 0, 0, 1) }
 .drop { position: static }
