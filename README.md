@@ -281,7 +281,7 @@ The server reads everything below when it starts, so restart it after building a
   "category": "wikipedia",
   "tags": ["wikipedia"],
   "articles": 362501,
-  "media": {"pages": 102063, "images": 100895, "videos": 0, "audio": 0, "pdfs": 0},
+  "media": {"pages": 102063, "images": 100895, "videos": 0, "audio": 0, "pdfs": 0, "epubs": 0},
   "size": 2215520569,
   "fulltext": true,
   "icon_url": "/api/zims/wikipedia_en_medicine_maxi_2026-04/icon"

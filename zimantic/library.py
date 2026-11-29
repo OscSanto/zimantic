@@ -11,7 +11,8 @@ from libzim.reader import Archive
 # ('image/svg+xml; charset=utf-8; profile="..."=8460'), so a pair ends at "=<digits>" followed by ";" or the end.
 COUNTER_PAIR = re.compile(r"([a-z]+/.*?)=(\d+)(?=;|$)")
 MAX_ICON = 256 << 10  # bytes; a 48x48 logo is a few KB
-MEDIA_KIND = {"text/html": "pages", "application/pdf": "pdfs", "image": "images", "video": "videos", "audio": "audio"}
+MEDIA_KIND = {"text/html": "pages", "application/pdf": "pdfs", "application/epub+zip": "epubs",
+              "image": "images", "video": "videos", "audio": "audio"}
 
 
 def _metadata(zim: Archive, key: str) -> str:
@@ -22,13 +23,13 @@ def _metadata(zim: Archive, key: str) -> str:
 
 
 def media_counts(counter: str) -> dict:
-    """How many pages, images, videos, audio files and PDFs a ZIM holds, from its Counter metadata.
+    """How many pages, images, videos, audio files, PDFs and EPUBs a ZIM holds, from its Counter metadata.
 
-    The search page uses these to tell video libraries apart from the rest. Images include icons and
-    formulas: "nopic" Wikibooks still lists 142,135 (mostly math SVGs), so the flavour ("maxi", "nopic")
-    says better whether articles have pictures.
+    The search page uses these for its Videos, Audio and Documents tabs. Book ZIMs (Gutenberg) hold EPUBs,
+    not PDFs. Images include icons and formulas: "nopic" Wikibooks still lists 142,135 (mostly math SVGs),
+    so the flavour ("maxi", "nopic") says better whether articles have pictures.
     """
-    counts = {"pages": 0, "images": 0, "videos": 0, "audio": 0, "pdfs": 0}
+    counts = {"pages": 0, "images": 0, "videos": 0, "audio": 0, "pdfs": 0, "epubs": 0}
     for mime, n in COUNTER_PAIR.findall(counter):
         mime = mime.split(";")[0].strip()  # "text/html; charset=iso-8859-1" -> "text/html"
         kind = MEDIA_KIND.get(mime) or MEDIA_KIND.get(mime.split("/")[0])
