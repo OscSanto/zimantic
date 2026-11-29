@@ -25,7 +25,8 @@ CREATE VIRTUAL TABLE IF NOT EXISTS docs USING fts5(
     title, lead UNINDEXED, path UNINDEXED, target UNINDEXED, tokenize='unicode61 remove_diacritics 2');
 CREATE TABLE IF NOT EXISTS vecs(id INTEGER PRIMARY KEY, v BLOB);  -- float16, dropped once .faiss is written
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value);
--- meta keys: order = "storage" or "id" (reading order); next = position in that order to resume from; done
+-- meta keys: order = "storage" or "id" (reading order); next = position in that order to resume from; done;
+--            zim_uuid = the UUID of the ZIM file it was built from (see build)
 """
 
 # Articles read per window. Big enough that sorting finds texts of similar length and every worker thread
@@ -99,6 +100,17 @@ def build(zim_path: Path, index_dir, embedder, batch_tokens: int, workers: int) 
 
     zim = Archive(str(zim_path))
     start = int(meta.get("next", 0))
+    # The index is matched to its ZIM by file name only. A newer ZIM saved under the same name has different
+    # entry numbers, and the rows saved so far would be mixed with the new file's. Every ZIM build gets its own
+    # UUID (in the file's header), so the index keeps it and a resume checks it.
+    zim_uuid = str(zim.uuid)
+    if meta.get("zim_uuid", zim_uuid) != zim_uuid:
+        raise SystemExit(f"zimantic: {zim_path.stem}: this unfinished index was started from a different file with "
+                         f"the same name (ZIM UUID {meta['zim_uuid']}, this file has {zim_uuid}). "
+                         f"Delete {db_path} and build again")
+    if start and "zim_uuid" not in meta:
+        print(f"{zim_path.stem}: resuming a build started before ZIM UUIDs were saved, so it can't be checked "
+              f"that this is the same file")
     # An unfinished build keeps the order it started with. Builds from before this setting existed read in id
     # order, and their "next" is an entry id, which is also their position in id order.
     order_name = meta.get("order") or ("id" if start else "storage")
@@ -107,6 +119,7 @@ def build(zim_path: Path, index_dir, embedder, batch_tokens: int, workers: int) 
                          f"Delete {db_path} and build again")
     with db:
         db.execute("INSERT OR REPLACE INTO meta VALUES ('order', ?)", (order_name,))
+        db.execute("INSERT OR REPLACE INTO meta VALUES ('zim_uuid', ?)", (zim_uuid,))
 
     if order_name == "storage":
         # The bar moves with the HTML read so far (see storage_order_and_page_sizes), shown as a percentage.
