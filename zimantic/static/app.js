@@ -61,14 +61,17 @@ function resultHTML(x, k, query) {
 // Summary line of the collapsed picker. None ticked searches everything, like all ticked.
 function updateSummary() {
   const all = boxes().length, on = boxes().filter(b => b.checked).length;
-  $("summary").textContent = on === all || on === 0 ? `Collections: All (${all})` : `Collections: ${on} of ${all}`;
+  $("summary").textContent = on === all || on === 0 ? `Libraries: All (${all})` : `Libraries: ${on} of ${all}`;
 }
 
-// Collection picker: one checkbox per ZIM, all ticked.
-const pickerReady = fetch("/api/zims").then(r => r.json()).then(zims => {
-  if (zims.length < 2) return;  // one collection: nothing to choose
-  $("zims").innerHTML = zims.map(z =>
-    `<label><input type="checkbox" value="${esc(z)}" checked> ${esc(z)}</label>`).join("");
+// Library picker: one checkbox per ZIM with its logo and title, all ticked, sorted by title.
+// (The libraries panel behind the 3x3 button replaces it later.)
+const pickerReady = libraryReady.then(() => {
+  const libs = Object.values(library).sort((a, b) => a.title.localeCompare(b.title));
+  if (libs.length < 2) return;  // one library: nothing to choose
+  $("zims").innerHTML = libs.map(l =>
+    `<label><input type="checkbox" value="${esc(l.name)}" checked>${logoHTML(l)}
+      <span class="lib"><span>${esc(l.title)}</span><small>${esc(l.name)}</small></span></label>`).join("");
   $("picker").hidden = false;
   updateSummary();
 });

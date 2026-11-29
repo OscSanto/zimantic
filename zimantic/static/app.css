@@ -114,10 +114,13 @@ main > * { max-width: var(--col) }
 /* Collections picker (until the libraries panel replaces it) */
 #picker { color: var(--muted); padding: 8px 6px 0 }
 #picker summary { cursor: pointer; padding: .3rem 0 }
-#zims { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)) }
-#zims label { display: flex; gap: .5rem; align-items: flex-start; padding: .35rem .4rem; border-radius: 4px; cursor: pointer }
+#zims { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 2px; padding-bottom: 8px }
+#zims label { display: flex; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 8px; cursor: pointer; min-width: 0 }
 #zims label:hover { background: var(--chip) }
-#zims input { margin-top: .2rem }
+#zims .logo { width: 26px; height: 26px } #zims .logo img { width: 18px; height: 18px }
+#zims .lib { display: flex; flex-direction: column; min-width: 0; line-height: 1.3 }
+#zims .lib span { color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#zims .lib small { color: var(--faint); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 
 /* ---------- Narrow screens */
 @media (max-width: 900px) { :root { --rail: 16px } body:not(.home) .brand { width: auto } body:not(.home) .brand-word { display: none }
