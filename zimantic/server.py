@@ -20,7 +20,8 @@ def serve(searchClass, port: int) -> None:
     def zims():
         return list(searchClass.indexes)  
 
-    # One object per searchable ZIM (see library.library_info). Read at startup: no ZIM is touched here.
+    # One object per ZIM (see library.library_info): the searchable ones, then those without a finished
+    # index ("index": "building" or "none"). Read at startup: no ZIM is touched here.
     @app.get("/api/library")
     def library():
         return list(searchClass.library.values())
@@ -30,7 +31,7 @@ def serve(searchClass, port: int) -> None:
     @app.get("/api/zims/{name}/icon")
     def icon(name: str):
         if name not in searchClass.icons:
-            raise HTTPException(404, "this ZIM has no logo, or isn't indexed")
+            raise HTTPException(404, "this ZIM has no logo, or isn't in zim_dir")
         content, mimetype = searchClass.icons[name]
         return Response(content, media_type=mimetype, headers={"Cache-Control": "max-age=86400"})
 

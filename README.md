@@ -265,7 +265,7 @@ The server reads everything below when it starts, so restart it after building a
 |---|---|
 | `GET /api/search?q=...&zim=<name>&zim=<name2>&limit=20` | results: `title`, `lead`, `zim`, `path`, `url`, `score` (no `zim` = all) |
 | `GET /api/zims` | names of the indexed ZIMs |
-| `GET /api/library` | one object per indexed ZIM, from its own metadata (example below) |
+| `GET /api/library` | one object per ZIM in `zim_dir` or `index_dir`, from its own metadata (example below) |
 | `GET /api/zims/<name>/icon` | the ZIM's 48x48 logo (PNG), or 404 if it has none |
 
 ```json
@@ -284,7 +284,8 @@ The server reads everything below when it starts, so restart it after building a
   "media": {"pages": 102063, "images": 100895, "videos": 0, "audio": 0, "pdfs": 0, "epubs": 0},
   "size": 2215520569,
   "fulltext": true,
-  "icon_url": "/api/zims/wikipedia_en_medicine_maxi_2026-04/icon"
+  "icon_url": "/api/zims/wikipedia_en_medicine_maxi_2026-04/icon",
+  "index": "ready"
 }
 ```
 
@@ -296,3 +297,5 @@ The server reads everything below when it starts, so restart it after building a
 - `size`: the `.zim` file in bytes. If the `.zim` file is missing, the ZIM is still searchable from its index and
   listed with only its `name` (`size` and `icon_url` are `null`).
 - `fulltext`: whether the ZIM has Kiwix's full-text index, used by full-text keyword search.
+- `index`: `ready` (searchable), `building` (its index is unfinished) or `none` (in `zim_dir`, not indexed yet).
+  Only `ready` ZIMs are searched; the others are listed so the page can show them.
