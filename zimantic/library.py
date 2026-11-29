@@ -56,7 +56,8 @@ def library_icon(zim: Archive | None) -> tuple[bytes, str] | None:
     return (content, item.mimetype) if len(content) <= MAX_ICON else None
 
 
-def library_info(name: str, zim: Archive | None, size: int | None, icon_url: str | None = None) -> dict:
+def library_info(name: str, zim: Archive | None, size: int | None, icon_url: str | None = None,
+                 index: str = "ready") -> dict:
     """What the search page shows about one ZIM: its title, languages, category, size...
 
     Read once when the server starts. Everything comes from the ZIM's metadata (a few small entries) and
@@ -67,10 +68,11 @@ def library_info(name: str, zim: Archive | None, size: int | None, icon_url: str
     (freecodecamp, for one).
     zim is None when the index exists but the .zim file is gone: search still works from the index
     (titles, first paragraphs, vectors), so the ZIM is still listed, with only its name.
+    index: "ready" (searchable), "building" (an unfinished index) or "none" (a ZIM in zim_dir with no index yet).
     """
     info = {"name": name, "title": name, "description": "", "languages": [], "creator": "", "publisher": "",
             "date": "", "flavour": "", "category": "", "tags": [], "articles": None, "media": None,
-            "size": size, "fulltext": False, "icon_url": icon_url}
+            "size": size, "fulltext": False, "icon_url": icon_url, "index": index}
     if zim is None:
         return info
 
