@@ -2,6 +2,46 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const boxes = () => [...$("zims").querySelectorAll("input")];
 
+/* ---------- Libraries: title, creator, logo of each ZIM, from /api/library (read once) */
+const library = {};
+fetch("/api/library").then(r => r.json()).then(list => { for (const l of list) library[l.name] = l; });
+
+// The ZIM's own logo, or the first letter of its title on a colored disc when it has none (or it fails).
+function logoHTML(l) {
+  const letter = esc(((l && l.title) || "?").trim().charAt(0).toUpperCase());
+  const img = l && l.icon_url ? `<img src="${esc(l.icon_url)}" alt="" onerror="this.parentNode.classList.add('letter')">` : "";
+  return `<span class="logo${img ? "" : " letter"}" data-letter="${letter}">${img}</span>`;
+}
+
+// Query words in bold. A word counts when it starts with a query word of 3+ letters and adds at most 3 more
+// ("cook" -> "cooking", but not "how" -> "however").
+function highlight(text, query) {
+  const words = query.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 3);
+  const match = w => words.some(q => w.startsWith(q) && w.length - q.length <= 3);
+  return esc(text).replace(/[\p{L}\p{N}]+/gu, w => match(w.toLowerCase()) ? `<b>${w}</b>` : w);
+}
+
+// Google-style result: logo, then the title and where it is ("Wikipedia › Asthma"), then the first paragraph.
+// Titles with "/" (Wikibooks chapters) show their last part; the rest is in the location line.
+function resultHTML(x, k, query) {
+  const l = library[x.zim];
+  const source = (l && (l.creator || l.title)) || x.zim;
+  const parts = x.title.split("/");
+  let path = x.path;
+  try { path = decodeURIComponent(path); } catch (e) {}
+  const trail = path.replace(/_/g, " ").split("/").map(esc).join(" › ");
+  return `<article class="res" style="animation-delay:${Math.min(k, 8) * 30}ms">
+    <div class="head">
+      ${logoHTML(l)}
+      <div class="head-text">
+        <a class="title" href="${esc(x.url)}">${esc(parts[parts.length - 1])}</a>
+        <div class="crumb"><span class="src" title="${esc(l ? l.title : x.zim)}">${esc(source)}</span><span>› ${trail}</span></div>
+      </div>
+    </div>
+    <p class="snip">${highlight(x.lead, query)}</p>
+  </article>`;
+}
+
 // Summary line of the collapsed picker. None ticked searches everything, like all ticked.
 function updateSummary() {
   const all = boxes().length, on = boxes().filter(b => b.checked).length;
@@ -31,20 +71,22 @@ $("f").onsubmit = async e => {
   if (!q) return;
   document.body.classList.remove("home");  // the start page becomes the results page
 
-  $("status").textContent = "Searching…";
+  $("results").classList.add("loading");  // dim the old results until the new ones arrive
+  const started = performance.now();
 
   const params = new URLSearchParams({q});
   const ticked = boxes().filter(b => b.checked);
   if (ticked.length < boxes().length)  // all ticked (or none): send no zim, which searches everything
     for (const box of ticked) params.append("zim", box.value);  // ?zim=a&zim=b
-  const r = await fetch("/api/search?" + params);
+  const r = await fetch("/api/search?" + params).catch(() => ({ ok: false }));
 
-  if (!r.ok) { $("status").textContent = "Search failed"; return; }
+  $("results").classList.remove("loading");
+  if (!r.ok) { $("status").textContent = "Search failed. Is the server still running?"; return; }
   const results = await r.json();
 
-  $("status").textContent = results.length ? "" : "No results.";
-  $("results").innerHTML = results.map(x =>
-    `<div class="r"><a href="${esc(x.url)}">${esc(x.title)}</a> <small>${esc(x.zim)}</small><p>${esc(x.lead)}</p></div>`).join("");
+  const seconds = ((performance.now() - started) / 1000).toFixed(2);
+  $("status").textContent = results.length ? `${results.length} results (${seconds} seconds)` : `No results for “${q}”.`;
+  $("results").innerHTML = results.map((x, k) => resultHTML(x, k, q)).join("");
 };
 
 /* ---------- Sticky header: a shadow once scrolled. On phones it hides while scrolling down (more room to

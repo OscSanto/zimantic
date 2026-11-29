@@ -74,7 +74,28 @@ main { padding-left: max(var(--rail), env(safe-area-inset-left, 0px)); padding-r
   padding-block: 4px 64px }
 main > * { max-width: var(--col) }
 .stats { color: var(--faint); font-size: 13px; margin: 4px 0 12px }
-.r { border-top: 1px solid var(--line); padding: .8rem 0 } .r a { font-size: 1.1rem } .r small { color: var(--faint) } .r p { margin: .3rem 0 }
+#results { transition: opacity .15s }
+#results.loading { opacity: .45 }
+
+/* One result: logo, title and location, then the first paragraph (3 lines at most) */
+.res { padding-block: 14px 18px; animation: rise .35s both }
+.head { display: flex; align-items: center; gap: 12px; min-width: 0 }
+.logo { width: 30px; height: 30px; flex: none; border-radius: 50%; background: var(--raise); border: 1px solid var(--line);
+  display: grid; place-items: center; overflow: hidden }
+.logo img { width: 20px; height: 20px; object-fit: contain }
+.logo.letter { background: var(--brand); border-color: transparent }
+.logo.letter img { display: none }
+.logo.letter::after { content: attr(data-letter); color: var(--brand-ink); font-weight: 600; font-size: 14px }
+.head-text { min-width: 0; flex: 1 }
+.title { display: block; font-size: 20px; line-height: 1.3; color: var(--link); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.title:hover { text-decoration: underline }
+.title:visited { color: var(--link-visited) }
+.crumb { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; line-height: 20px; min-width: 0 }
+.crumb span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.crumb .src { color: var(--fg); flex: none; max-width: 60% }
+.snip { margin: 6px 0 0; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden }
+.snip b { color: var(--fg); font-weight: 600 }
+@keyframes rise { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
 
 /* Collections picker (until the libraries panel replaces it) */
 #picker { color: var(--muted); padding: 8px 6px 0 }
@@ -92,5 +113,6 @@ main > * { max-width: var(--col) }
   .box { padding-left: 14px; height: 44px }
   .sep, .go { display: none }
   body.home .brand-word { font-size: 36px }
+  .title { font-size: 18px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important } }
