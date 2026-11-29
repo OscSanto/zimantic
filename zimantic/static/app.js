@@ -19,11 +19,17 @@ fetch("/api/zims").then(r => r.json()).then(zims => {
 
 $("zims").onchange = updateSummary;
 
+/* ---------- Search box: the clear button shows only when there is text */
+const hasText = () => $("f").classList.toggle("has-text", $("q").value.length > 0);
+$("q").addEventListener("input", hasText);
+$("clear").onclick = () => { $("q").value = ""; hasText(); $("q").focus(); };
+
 $("f").onsubmit = async e => {
   e.preventDefault();
 
   const q = $("q").value.trim();
   if (!q) return;
+  document.body.classList.remove("home");  // the start page becomes the results page
 
   $("status").textContent = "Searching…";
 
@@ -40,3 +46,20 @@ $("f").onsubmit = async e => {
   $("results").innerHTML = results.map(x =>
     `<div class="r"><a href="${esc(x.url)}">${esc(x.title)}</a> <small>${esc(x.zim)}</small><p>${esc(x.lead)}</p></div>`).join("");
 };
+
+/* ---------- Sticky header: a shadow once scrolled. On phones it hides while scrolling down (more room to
+   read) and comes back as soon as you scroll up, like a search engine's results page. */
+let lastY = 0, ticking = false;
+addEventListener("scroll", () => {
+  if (ticking) return;
+  ticking = true;
+  requestAnimationFrame(() => {
+    const y = scrollY, top = $("top"), phone = innerWidth <= 700;
+    top.classList.toggle("scrolled", y > 8);
+    const typing = document.activeElement === $("q");
+    if (phone && y > 120 && y > lastY + 4 && !typing) top.classList.add("hide");
+    else if (y < lastY - 4 || y < 120 || !phone) top.classList.remove("hide");
+    lastY = y;
+    ticking = false;
+  });
+}, { passive: true });

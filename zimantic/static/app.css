@@ -1,7 +1,96 @@
-body{font:16px system-ui,sans-serif;max-width:800px;margin:2rem auto;padding:0 1rem;color:#222}
-form{display:flex;flex-wrap:wrap;gap:.5rem}#q{flex:1;min-width:12rem;padding:.6rem;font-size:1rem}button{padding:.6rem}
-#picker{flex-basis:100%;color:#444}#picker summary{cursor:pointer;padding:.3rem 0}
-#zims{display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))}
-#zims label{display:flex;gap:.5rem;align-items:flex-start;padding:.35rem .4rem;border-radius:4px;cursor:pointer}
-#zims label:hover{background:#f2f2f2}#zims input{margin-top:.2rem}
-.r{border-top:1px solid #ddd;padding:.8rem 0}.r a{font-size:1.1rem}.r small{color:#666}.r p{margin:.3rem 0}
+/* zimantic search page. Works offline: system fonts only, no files from outside this server.
+
+   Colors are tokens: light values here, dark values below. The page follows the system setting;
+   data-theme="light" or "dark" on <html> overrides it (for a theme switch later). */
+:root {
+  --bg: #ffffff; --fg: #1f1f1f; --muted: #4d5156; --faint: #70757a; --line: #e3e5e8;
+  --chip: #f1f3f4; --raise: #ffffff; --link: #1a3fbf; --link-visited: #5a2ea6;
+  --brand: #0b6e69; --brand-ink: #ffffff; --sel-ink: #0b57d0;
+  --shadow: 0 1px 6px rgba(32, 33, 36, .18);
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --rail: 168px;   /* left margin of the search box and results on wide screens */
+  --col: 652px;    /* width of the results column */
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #1f1f1f; --fg: #e8eaed; --muted: #bdc1c6; --faint: #9aa0a6; --line: #3c4043;
+  --chip: #303134; --raise: #2a2b2e; --link: #99b8ff; --link-visited: #c58af9;
+  --brand: #4fb8b0; --brand-ink: #10201f; --sel-ink: #a8c7fa;
+  --shadow: 0 1px 6px rgba(0, 0, 0, .5); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #1f1f1f; --fg: #e8eaed; --muted: #bdc1c6; --faint: #9aa0a6; --line: #3c4043;
+  --chip: #303134; --raise: #2a2b2e; --link: #99b8ff; --link-visited: #c58af9;
+  --brand: #4fb8b0; --brand-ink: #10201f; --sel-ink: #a8c7fa;
+  --shadow: 0 1px 6px rgba(0, 0, 0, .5); color-scheme: dark }
+
+* { box-sizing: border-box }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.58 var(--font) }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0 }
+a { color: var(--link); text-decoration: none }
+:focus-visible { outline: 2px solid var(--sel-ink); outline-offset: 2px; border-radius: 6px }
+svg { display: block }
+.icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+
+/* ---------- Header. Sticky: gains a shadow once scrolled; on phones it hides going down and comes back going up */
+.top { position: sticky; top: 0; z-index: 20; background: var(--bg);
+  padding-top: env(safe-area-inset-top, 0px); transition: transform .28s cubic-bezier(.2, 0, 0, 1), box-shadow .2s }
+.top.scrolled { box-shadow: 0 1px 0 var(--line), 0 2px 8px rgba(0, 0, 0, .06) }
+.top.hide { transform: translateY(-110%) }
+.bar { display: flex; align-items: flex-start; gap: 12px; padding-block: 20px 14px;
+  padding-left: max(28px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)) }
+.top.scrolled .bar { padding-block: 12px }
+.brand { display: flex; align-items: center; gap: 8px; height: 46px; width: calc(var(--rail) - 28px - 12px); flex: none; color: var(--fg) }
+.brand-mark { width: 30px; height: 30px; flex: none }
+.brand-word { font-weight: 650; font-size: 22px; letter-spacing: -.02em }
+
+.search { flex: 1 1 auto; max-width: 692px; min-width: 0 }
+.box { display: flex; align-items: center; height: 46px; padding: 0 6px 0 14px; background: var(--raise);
+  border: 1px solid var(--line); border-radius: 24px; transition: box-shadow .2s, border-color .2s }
+.box:hover, .box:focus-within { box-shadow: var(--shadow); border-color: transparent }
+.box .lead { color: var(--faint); width: 18px; height: 18px; margin-right: 10px; flex: none }
+.box input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--fg); font: 16px var(--font) }
+.box input::-webkit-search-cancel-button { display: none }
+.clear { width: 36px; height: 36px; display: grid; place-items: center; color: var(--faint); border-radius: 50%;
+  opacity: 0; pointer-events: none; transition: opacity .15s }
+.search.has-text .clear { opacity: 1; pointer-events: auto }
+.clear:hover { color: var(--fg) }
+.sep { width: 1px; height: 26px; background: var(--line); margin: 0 4px }
+.go { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; color: var(--sel-ink) }
+.go:hover { background: var(--chip) }
+
+/* Start page: logo and search box centered, as on a search engine's home page. The first search moves
+   them into the top bar. */
+body.home .top { position: static; box-shadow: none }
+body.home .bar { flex-direction: column; align-items: center; gap: 28px; padding-top: max(18vh, 80px) }
+body.home .brand { width: auto; height: auto; gap: 14px }
+body.home .brand-mark { width: 56px; height: 56px }
+body.home .brand-word { font-size: 44px }
+body.home .search { width: min(584px, 100%) }
+body.home .box .lead { display: block }
+body:not(.home) .box .lead { display: none }
+
+/* ---------- Results column */
+main { padding-left: max(var(--rail), env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 4px 64px }
+main > * { max-width: var(--col) }
+.stats { color: var(--faint); font-size: 13px; margin: 4px 0 12px }
+.r { border-top: 1px solid var(--line); padding: .8rem 0 } .r a { font-size: 1.1rem } .r small { color: var(--faint) } .r p { margin: .3rem 0 }
+
+/* Collections picker (until the libraries panel replaces it) */
+#picker { color: var(--muted); padding: 8px 6px 0 }
+#picker summary { cursor: pointer; padding: .3rem 0 }
+#zims { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)) }
+#zims label { display: flex; gap: .5rem; align-items: flex-start; padding: .35rem .4rem; border-radius: 4px; cursor: pointer }
+#zims label:hover { background: var(--chip) }
+#zims input { margin-top: .2rem }
+
+/* ---------- Narrow screens */
+@media (max-width: 900px) { :root { --rail: 16px } body:not(.home) .brand { width: auto } body:not(.home) .brand-word { display: none }
+  .bar { padding-left: max(16px, env(safe-area-inset-left, 0px)) } }
+@media (max-width: 560px) {
+  .bar { gap: 8px; padding-right: max(12px, env(safe-area-inset-right, 0px)) }
+  .box { padding-left: 14px; height: 44px }
+  .sep, .go { display: none }
+  body.home .brand-word { font-size: 36px }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important } }

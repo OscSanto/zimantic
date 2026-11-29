@@ -1,21 +1,46 @@
 <!doctype html>
 <html lang="en">
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Zimantic</title>
-
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>zimantic</title>
+<link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/app.css">
 
-<h1>Zimantic</h1>
-<form id="f">
-  <input id="q" type="search" placeholder="Search…" autofocus>
-  <button>Search</button>
-  <details id="picker" hidden>
-    <summary id="summary">Collections</summary>
-    <div id="zims"></div>
-  </details>
-</form>
-<p id="status"></p>
-<main id="results"></main>
-<script src="/static/app.js"></script>
+<body class="home">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+</svg>
 
+<header class="top" id="top">
+  <div class="bar">
+    <a class="brand" href="/" aria-label="zimantic home">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="1" y="1" width="30" height="30" rx="9" fill="var(--brand)"/>
+        <path d="M9.5 10h13l-13 12h13" fill="none" stroke="var(--brand-ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="brand-word">zimantic</span>
+    </a>
+    <form class="search" id="f" role="search" autocomplete="off">
+      <div class="box">
+        <svg class="icon lead" aria-hidden="true"><use href="#i-search"/></svg>
+        <input id="q" type="search" name="q" aria-label="Search" placeholder="Search your libraries" spellcheck="false" autofocus>
+        <button type="button" class="clear" id="clear" aria-label="Clear search"><svg class="icon"><use href="#i-x"/></svg></button>
+        <span class="sep" aria-hidden="true"></span>
+        <button type="submit" class="go" aria-label="Search"><svg class="icon"><use href="#i-search"/></svg></button>
+      </div>
+      <details id="picker" hidden>
+        <summary id="summary">Collections</summary>
+        <div id="zims"></div>
+      </details>
+    </form>
+  </div>
+</header>
+
+<main>
+  <p id="status" class="stats" role="status"></p>
+  <div id="results"></div>
+</main>
+<script src="/static/app.js"></script>
+</body>
 </html>
