@@ -187,15 +187,30 @@ $("clear").onclick = () => { $("q").value = ""; hasText(); $("q").focus(); };
 
 /* ---------- Tabs: All, then one per type among the libraries that are on (the first 5; the rest under More).
    A tab narrows the search to that type; it doesn't change which libraries are on. */
-let tab = "all";
+let tab = "all", lang = "";  // lang: an ISO 639-3 code from Tools, "" for any language
 const MAX_TABS = 5;
+function inLanguage() {  // the libraries that are on and, if a language is picked in Tools, have it
+  return onNames().filter(n => !lang || library[n].languages.includes(lang));
+}
 function kindsOn() {
-  const on = new Set(onNames().map(n => kindOf(library[n])[0]));
+  const on = new Set(inLanguage().map(n => kindOf(library[n])[0]));
   return [...KINDS, OTHER].filter(([id]) => on.has(id));
 }
-function searchedNames() {  // the libraries a search goes to: on, and of the chosen tab's type
-  return onNames().filter(n => tab === "all" || kindOf(library[n])[0] === tab);
+function searchedNames() {  // the libraries a search goes to: on, in the language, and of the chosen tab's type
+  return inLanguage().filter(n => tab === "all" || kindOf(library[n])[0] === tab);
 }
+
+// Language list in Tools: the languages of the libraries that are on, with how many libraries have each.
+function drawLanguages() {
+  const count = {};
+  for (const n of onNames()) for (const code of library[n].languages) count[code] = (count[code] || 0) + 1;
+  if (lang && !count[lang]) lang = "";
+  const label = code => languageLabel({ languages: [code] });
+  const codes = Object.keys(count).sort((a, b) => label(a).localeCompare(label(b)));
+  $("lang").innerHTML = `<option value="">Any language</option>` +
+    codes.map(c => `<option value="${esc(c)}"${c === lang ? " selected" : ""}>${esc(label(c))} (${count[c]})</option>`).join("");
+}
+$("lang").onchange = () => { lang = $("lang").value; $("f").requestSubmit(); };
 function drawTabs() {
   const kinds = kindsOn();
   if (tab !== "all" && !kinds.some(([id]) => id === tab)) tab = "all";
@@ -258,6 +273,7 @@ function searchParams(q) {
   if (on.length < names().length)  // all on: send no zim, which searches everything
     for (const name of on) params.append("zim", name);  // ?zim=a&zim=b
   if (tab !== "all") params.set("kind", tab);
+  if (lang) params.set("lang", lang);
   return params;
 }
 
@@ -283,6 +299,7 @@ async function fromAddress() {
   const zims = url.getAll("zim");
   off = zims.length ? new Set(names().filter(n => !zims.includes(n))) : new Set(loadOff());
   tab = url.get("kind") || "all";
+  lang = url.get("lang") || "";
   $("q").value = q; hasText();
   search(q);
 }
@@ -293,6 +310,7 @@ async function search(q) {
   document.body.classList.remove("home");  // the start page becomes the results page
   document.title = `${q} - zimantic`;
   await libraryReady;
+  drawLanguages();
   drawTabs();
   const searched = searchedNames(), on = searched.length, all = names().length;
   if (all && !onNames().length) {

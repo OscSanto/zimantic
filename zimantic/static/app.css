@@ -87,7 +87,9 @@ body.home .tabs-wrap { display: none }
 .toolrow > div { overflow: hidden }
 body.home .toolrow { display: none }
 .toolrow .inner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-block: 10px; max-width: var(--col) }
-.theme { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 20px; background: var(--chip) }
+.lang { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px }
+.lang select { font: inherit; color: var(--fg); background: var(--chip); border: 0; border-radius: 8px; padding: 5px 8px; max-width: 220px }
+.theme { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 20px; background: var(--chip) }
 .seg { display: flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 16px; font-size: 13px; color: var(--muted); transition: background .2s, color .2s }
 .seg .icon { width: 15px; height: 15px }
 .seg[aria-pressed="true"] { background: var(--raise); color: var(--fg); box-shadow: 0 1px 3px rgba(0, 0, 0, .15) }
