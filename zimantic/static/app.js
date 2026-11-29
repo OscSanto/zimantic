@@ -235,6 +235,13 @@ function moveInk() {
   ink.style.width = sel.offsetWidth - 16 + "px";
 }
 addEventListener("resize", moveInk);
+// When the tabs don't fit (narrow window), the mouse wheel scrolls them sideways; touch and trackpads already can.
+$("tabs").addEventListener("wheel", e => {
+  const t = $("tabs");
+  if (t.scrollWidth <= t.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+  t.scrollLeft += e.deltaY;
+  e.preventDefault();
+}, { passive: false });
 $("tabs").addEventListener("click", e => {
   const more = e.target.closest(".tab.more");
   if (more) { more.setAttribute("aria-expanded", String(more.getAttribute("aria-expanded") !== "true")); return; }
