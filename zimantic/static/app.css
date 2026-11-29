@@ -135,6 +135,12 @@ main > * { max-width: var(--col) }
 .crumb { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; line-height: 20px; min-width: 0 }
 .crumb > span:not(.popwrap) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .crumb .src { color: var(--fg); flex: none; max-width: 60% }
+.body { display: flex; align-items: flex-start; gap: 16px }
+.body .snip { flex: 1; min-width: 0 }
+/* The article's picture. White behind it in both themes: diagrams and formulas are drawn for a white page. */
+.pic { flex: none; width: 92px; height: 92px; margin-top: 8px; object-fit: cover; border-radius: 8px; background: #fff;
+  border: 1px solid var(--line) }
+@media (max-width: 480px) { .pic { width: 72px; height: 72px } }
 .snip { margin: 6px 0 0; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden }
 .snip b { color: var(--fg); font-weight: 600 }
 /* ⋮ About this result */

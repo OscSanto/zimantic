@@ -34,7 +34,8 @@ function aboutHTML(x, k, l) {
   </div>`;
 }
 
-// Google-style result: logo, then the title and where it is ("Wikipedia › Asthma"), then the first paragraph.
+// Google-style result: logo, then the title and where it is ("Wikipedia › Asthma"), then the first paragraph,
+// with the article's picture to its right when the index has one.
 // Titles with "/" (Wikibooks chapters) show their last part; the rest is in the location line.
 function resultHTML(x, k, query) {
   const l = library[x.zim];
@@ -54,9 +55,12 @@ function resultHTML(x, k, query) {
             <svg class="icon dotsicon"><use href="#i-dots"/></svg></button>${aboutHTML(x, k, l)}</span></div>
       </div>
     </div>
-    <p class="snip">${highlight(x.lead, query)}</p>
+    <div class="body"><p class="snip">${highlight(x.lead, query)}</p>${x.image ?
+      `<img class="pic" src="${esc(x.image)}" alt="" loading="lazy" decoding="async">` : ""}</div>
   </article>`;
 }
+// A picture that fails to load is removed, not shown as a broken image.
+document.addEventListener("error", e => { if (e.target.classList && e.target.classList.contains("pic")) e.target.remove(); }, true);
 
 /* ---------- Which libraries are on. All are on by default; the ones turned off are remembered in this browser
    (localStorage), so a library added later starts on. A link with ?zim=... shows that choice without saving it. */
