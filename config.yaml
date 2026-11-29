@@ -38,8 +38,8 @@ kiwix_url: http://localhost:8080/content
 # TUNING (the defaults are fine to start with)
 # ---------------------------------------------------------------------------------------------
 
-# Results shown per search.
-results: 30
+# Results per page. The search page's "More results" loads this many more, up to 100 in all.
+results: 20
 
 # BUILDING INDEXES. "auto" picks a value from this machine's CPU (printed when a build starts).
 # A build reads the ZIM on one thread while worker threads embed articles at the same time.
