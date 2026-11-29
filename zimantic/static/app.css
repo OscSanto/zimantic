@@ -114,6 +114,10 @@ main > * { max-width: var(--col) }
 .stats { color: var(--faint); font-size: 13px; margin: 4px 0 12px }
 #results { transition: opacity .15s }
 #results.loading { opacity: .45 }
+.more-results { display: block; margin: 12px 0 0; padding: 10px 22px; border-radius: 999px; background: var(--chip);
+  color: var(--fg); font-size: 14px; font-weight: 500 }
+.more-results:hover { background: var(--line) }
+.more-results:disabled { opacity: .6; cursor: default }
 
 /* One result: logo, title and location, then the first paragraph (3 lines at most) */
 .res { padding-block: 14px 18px; animation: rise .35s backwards }  /* "backwards": nothing left applied once done, so a fixed popover stays fixed */

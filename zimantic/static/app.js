@@ -375,6 +375,35 @@ async function fromAddress() {
 addEventListener("popstate", fromAddress);
 fromAddress();
 
+/* ---------- Results come 20 at a time; "More results" adds 20 more, up to 100 (the most the server gives).
+   The button goes away when fewer come back than asked for: nothing more matched. */
+const PAGE = 20, MAX_RESULTS = 100;
+let shown = null;  // the search on screen: {q, params, keys of the results shown, results asked for so far}
+const resultKey = x => x.zim + "\n" + x.path;
+function drawMore(full) {
+  $("more").hidden = !(shown && full && shown.asked < MAX_RESULTS);
+  $("more").disabled = false;
+  $("more").textContent = "More results";
+}
+$("more").onclick = async () => {
+  // Asks for the top 40 (then 60...) again rather than results 21-40: a deeper ranking can move a result up
+  // into the first 20, and asking only for 21-40 would skip it. Results already on screen are left out.
+  const s = shown, limit = Math.min(s.asked + PAGE, MAX_RESULTS);
+  const params = new URLSearchParams(s.params);
+  params.set("limit", limit);
+  $("more").disabled = true; $("more").textContent = "Loading…";
+  const r = await fetch("/api/search?" + params).catch(() => ({ ok: false }));
+  if (s !== shown) return;  // a new search started meanwhile
+  if (!r.ok) { $("more").disabled = false; $("more").textContent = "More results (failed, try again)"; return; }
+  const results = await r.json();
+  const fresh = results.filter(x => !s.keys.has(resultKey(x)));
+  for (const x of fresh) s.keys.add(resultKey(x));
+  $("results").insertAdjacentHTML("beforeend", fresh.map((x, k) => resultHTML(x, k, s.q)).join(""));
+  s.asked = limit;
+  $("status").textContent = $("status").textContent.replace(/^\d+ results/, `${s.keys.size} results`);
+  drawMore(results.length === limit);
+};
+
 async function search(q) {
   document.body.classList.remove("home");  // the start page becomes the results page
   document.title = `${q} - zimantic`;
@@ -389,10 +418,12 @@ async function search(q) {
   }
   const params = new URLSearchParams({q});
   if (on < all) for (const name of searched) params.append("zim", name);
+  shown = null; drawMore(false);
+  const first = new URLSearchParams(params); first.set("limit", PAGE);
   $("results").classList.add("loading");  // dim the old results until the new ones arrive
   const started = performance.now();
 
-  const r = await fetch("/api/search?" + params).catch(() => ({ ok: false }));
+  const r = await fetch("/api/search?" + first).catch(() => ({ ok: false }));
 
   $("results").classList.remove("loading");
   if (!r.ok) { $("status").textContent = "Search failed. Is the server still running?"; return; }
@@ -402,6 +433,8 @@ async function search(q) {
   const from = on < all ? ` from ${on} of ${all} libraries` : "";
   $("status").textContent = results.length ? `${results.length} results${from} (${seconds} seconds)` : `No results for “${q}”${from}.`;
   $("results").innerHTML = results.map((x, k) => resultHTML(x, k, q)).join("");
+  shown = { q, params, keys: new Set(results.map(resultKey)), asked: PAGE };
+  drawMore(results.length === PAGE);
   scrollTo(0, 0);
 }
 
