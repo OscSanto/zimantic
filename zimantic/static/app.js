@@ -21,6 +21,19 @@ function highlight(text, query) {
   return esc(text).replace(/[\p{L}\p{N}]+/gu, w => match(w.toLowerCase()) ? `<b>${w}</b>` : w);
 }
 
+// The ⋮ popover: where a result comes from and why it is where it is.
+function aboutHTML(x, k, l) {
+  const edition = l ? [l.flavour, l.date].filter(Boolean).join(" · ") : "";
+  return `<div class="pop" role="dialog" aria-label="About this result">
+    <h3>About this result</h3>
+    <dl><dt>Library</dt><dd>${esc(l ? l.title : x.zim)}</dd>
+      ${edition ? `<dt>Edition</dt><dd>${esc(edition)}</dd>` : ""}
+      <dt>File</dt><dd>${esc(x.zim)}.zim</dd>
+      <dt>Entry</dt><dd>${esc(x.path)}</dd>
+      <dt>Rank</dt><dd>${k + 1}, score ${(+x.score).toFixed(4)}</dd></dl>
+  </div>`;
+}
+
 // Google-style result: logo, then the title and where it is ("Wikipedia › Asthma"), then the first paragraph.
 // Titles with "/" (Wikibooks chapters) show their last part; the rest is in the location line.
 function resultHTML(x, k, query) {
@@ -35,7 +48,9 @@ function resultHTML(x, k, query) {
       ${logoHTML(l)}
       <div class="head-text">
         <a class="title" href="${esc(x.url)}">${esc(parts[parts.length - 1])}</a>
-        <div class="crumb"><span class="src" title="${esc(l ? l.title : x.zim)}">${esc(source)}</span><span>› ${trail}</span></div>
+        <div class="crumb"><span class="src" title="${esc(l ? l.title : x.zim)}">${esc(source)}</span><span>› ${trail}</span>
+          <span class="popwrap"><button type="button" class="dots" aria-label="About this result" aria-expanded="false">
+            <svg class="icon dotsicon"><use href="#i-dots"/></svg></button>${aboutHTML(x, k, l)}</span></div>
       </div>
     </div>
     <p class="snip">${highlight(x.lead, query)}</p>
@@ -88,6 +103,20 @@ $("f").onsubmit = async e => {
   $("status").textContent = results.length ? `${results.length} results (${seconds} seconds)` : `No results for “${q}”.`;
   $("results").innerHTML = results.map((x, k) => resultHTML(x, k, q)).join("");
 };
+
+/* ---------- ⋮ popovers: one open at a time; a click elsewhere or Escape closes it */
+function closePops(except) {
+  for (const b of document.querySelectorAll(".dots[aria-expanded='true']"))
+    if (b !== except) b.setAttribute("aria-expanded", "false");
+}
+$("results").addEventListener("click", e => {
+  const b = e.target.closest(".dots");
+  if (!b) return;
+  closePops(b);
+  b.setAttribute("aria-expanded", b.getAttribute("aria-expanded") === "true" ? "false" : "true");
+});
+document.addEventListener("click", e => { if (!e.target.closest(".popwrap")) closePops(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closePops(); });
 
 /* ---------- Sticky header: a shadow once scrolled. On phones it hides while scrolling down (more room to
    read) and comes back as soon as you scroll up, like a search engine's results page. */
