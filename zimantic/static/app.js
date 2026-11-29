@@ -64,7 +64,8 @@ const OFF_KEY = "zimantic.librariesOff";
 let off = new Set(loadOff());
 function loadOff() { try { return JSON.parse(localStorage.getItem(OFF_KEY)) || []; } catch (e) { return []; } }
 function saveOff() { try { localStorage.setItem(OFF_KEY, JSON.stringify([...off])); } catch (e) {} }
-const names = () => Object.keys(library);
+const names = () => Object.keys(library).filter(n => library[n].index === "ready");  // the searchable ones
+const STATUS = { building: "Index being built", none: "Not indexed yet" };  // for the others
 const onNames = () => names().filter(n => !off.has(n));
 
 const LANG = (() => { try { return new Intl.DisplayNames([navigator.language, "en"], { type: "language" }); } catch (e) { return null; } })();
@@ -119,23 +120,76 @@ function sortLibraries(libs) {
 }
 
 /* ---------- Libraries panel (the 3x3 button): tap a library to turn it on or off */
+// A library that can't be searched yet (no finished index) is shown greyed out and can't be turned on.
 function libraryTile(l) {
-  const on = !off.has(l.name), meta = [languageLabel(l), sizeLabel(l.size)].filter(Boolean).join(" · ");
-  return `<button type="button" class="tile" role="switch" aria-checked="${on}" data-name="${esc(l.name)}" title="${esc(l.title)}">
+  const ready = l.index === "ready", on = ready && !off.has(l.name);
+  const meta = ready ? [languageLabel(l), sizeLabel(l.size)].filter(Boolean).join(" · ") : STATUS[l.index];
+  return `<button type="button" class="tile${ready ? "" : " unready"}" role="switch" aria-checked="${on}"
+      ${ready ? "" : 'aria-disabled="true"'} data-name="${esc(l.name)}" title="${esc(l.title)}">
     ${logoHTML(l)}<span class="t">${esc(l.title)}</span><span class="m">${esc(meta)}</span>
-    <svg class="icon tick" aria-hidden="true"><use href="#i-check"/></svg></button>`;
+    <svg class="icon tick" aria-hidden="true"><use href="#i-check"/></svg></button>${infoButton(l)}`;
 }
+// The (i) button beside each library: opens its details in the panel.
+const infoButton = l => `<button type="button" class="info" data-info="${esc(l.name)}" aria-label="About ${esc(l.title)}">
+  <svg class="icon"><use href="#i-info"/></svg></button>`;
+
+// A library's details: everything /api/library knows about it, and whether it can be searched.
+function infoHTML(l) {
+  const ready = l.index === "ready", on = ready && !off.has(l.name);
+  const n = x => (x == null ? "" : Number(x).toLocaleString());
+  const media = l.media ? [["pages", "pages"], ["images", "images"], ["videos", "videos"], ["audio", "audio files"],
+    ["pdfs", "PDFs"], ["epubs", "EPUBs"]].filter(([k]) => l.media[k]).map(([k, label]) => `${n(l.media[k])} ${label}`).join(" · ") : "";
+  const languages = l.languages.map(code => languageLabel({ languages: [code] })).join(", ");
+  const kind = kindOf(l)[1] + (l.category ? ` (${l.category})` : "");
+  const rows = [
+    ["Type", kind], ["Creator", l.creator], ["Publisher", l.publisher], ["Date", l.date], ["Edition", l.flavour],
+    ["Languages", languages], ["Tags", l.tags.join(", ")], ["Articles", n(l.articles)], ["Contains", media],
+    ["Size", l.size == null ? "" : `${sizeLabel(l.size)} (${n(l.size)} bytes)`],
+    ["Full-text index", l.fulltext ? "Yes" : "No"], ["File", l.name + ".zim"],
+  ].filter(([, v]) => v);
+  const status = ready
+    ? `<button type="button" class="tile row state" role="switch" aria-checked="${on}" data-name="${esc(l.name)}">
+         <span class="rt"><span class="t">Searchable</span><span class="m">Use this library in searches</span></span>
+         <span class="switch" aria-hidden="true"></span></button>`
+    : `<p class="state ${l.index}">${l.index === "building"
+        ? "<b>Index being built.</b> It can be searched once the build finishes; restart the server then."
+        : `<b>Not indexed yet</b>, so searches can't use it. To index it:<code>python -m zimantic build ${esc(l.name)}</code>`}</p>`;
+  return `<div class="detail">
+    <button type="button" class="txt back" data-back><svg class="icon"><use href="#i-back"/></svg>All libraries</button>
+    <div class="d-head">${logoHTML(l)}<div><h3>${esc(l.title)}</h3>${l.description ? `<p>${esc(l.description)}</p>` : ""}</div></div>
+    ${status}
+    <dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
+  </div>`;
+}
+let shownInfo = "";  // the library whose details are open, "" for the list
+function showInfo(name) {
+  shownInfo = name;
+  $("apps").classList.toggle("detail", !!name);
+  if (!name) { drawApps(); return; }
+  drawCount();
+  $("apps-body").innerHTML = infoHTML(library[name]);
+  $("apps-body").scrollTop = 0;
+  $("apps-body").querySelector("[data-back]").focus();
+}
+
 // List view: one row per library with its type, language, size and date, and a switch.
 function libraryRow(l) {
-  const on = !off.has(l.name);
-  const meta = [kindOf(l)[1], languageLabel(l), sizeLabel(l.size), l.date].filter(Boolean).join(" · ");
-  return `<button type="button" class="tile row" role="switch" aria-checked="${on}" data-name="${esc(l.name)}">
+  const ready = l.index === "ready", on = ready && !off.has(l.name);
+  const meta = [ready ? kindOf(l)[1] : STATUS[l.index], languageLabel(l), sizeLabel(l.size), l.date].filter(Boolean).join(" · ");
+  return `<button type="button" class="tile row${ready ? "" : " unready"}" role="switch" aria-checked="${on}"
+      ${ready ? "" : 'aria-disabled="true"'} data-name="${esc(l.name)}">
     ${logoHTML(l)}<span class="rt"><span class="t">${esc(l.title)}</span><span class="m">${esc(meta)}</span></span>
-    <span class="switch" aria-hidden="true"></span></button>`;
+    <span class="switch" aria-hidden="true"></span></button>${infoButton(l)}`;
+}
+function drawCount() {
+  const unready = Object.keys(library).length - names().length;
+  $("apps-n").textContent = `${onNames().length} of ${names().length} on` + (unready ? ` · ${unready} not searchable yet` : "");
 }
 function drawApps() {
+  $("apps").classList.remove("detail");
+  shownInfo = "";
   const all = sortLibraries(Object.values(library));
-  $("apps-n").textContent = `${onNames().length} of ${all.length} on`;
+  drawCount();
 
   const counts = {};
   for (const l of all) counts[kindOf(l)[0]] = (counts[kindOf(l)[0]] || 0) + 1;
@@ -149,8 +203,9 @@ function drawApps() {
   $("lib-sort").value = libView.sort;
   $("v-grid").setAttribute("aria-pressed", String(!libView.list));
   $("v-list").setAttribute("aria-pressed", String(libView.list));
-  $("apps-body").innerHTML = libView.list ? `<div class="rows">${libs.map(libraryRow).join("")}</div>`
-                                          : `<div class="grid">${libs.map(libraryTile).join("")}</div>`;
+  const cell = html => `<div class="cell">${html}</div>`;  // a library and its (i) button
+  $("apps-body").innerHTML = libView.list ? `<div class="rows">${libs.map(l => cell(libraryRow(l))).join("")}</div>`
+                                          : `<div class="grid">${libs.map(l => cell(libraryTile(l))).join("")}</div>`;
 }
 $("lib-sort").onchange = () => { libView.sort = $("lib-sort").value; saveView(); drawApps(); };
 $("v-grid").onclick = () => { libView.list = false; saveView(); drawApps(); };
@@ -172,10 +227,15 @@ function openApps(open) {
 $("apps-btn").onclick = () => openApps(!$("apps").classList.contains("open"));
 $("scrim").onclick = $("apps-done").onclick = () => openApps(false);
 $("apps-body").addEventListener("click", e => {
+  if (e.target.closest("[data-back]")) { showInfo(""); return; }
+  const info = e.target.closest("[data-info]");
+  if (info) { showInfo(info.dataset.info); return; }
   const t = e.target.closest(".tile");
   if (!t) return;
+  if (t.classList.contains("unready")) { showInfo(t.dataset.name); return; }  // can't be turned on: say why
   if (off.has(t.dataset.name)) off.delete(t.dataset.name); else off.add(t.dataset.name);
-  saveOff(); drawApps();
+  saveOff();
+  if (shownInfo) showInfo(shownInfo); else drawApps();
 });
 $("all-on").onclick = () => { off.clear(); saveOff(); drawApps(); };
 $("all-off").onclick = () => { off = new Set(names()); saveOff(); drawApps(); };
