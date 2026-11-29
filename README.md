@@ -60,6 +60,11 @@ pictures until rebuilt.
 first-paragraph rule to every HTML page. But nothing has been tuned or tested for them, so results depend on how
 each site lays out its pages. PDFs inside a ZIM are skipped.
 
+**TED talks** are the exception: their pages list the title in ~25 languages before anything else, so the
+first-paragraph rule took a translated title. Zimantic reads the talk's own description instead, and its length
+from the end of its subtitle file. On the TED ocean ZIM's 550 test queries (7 languages) the right talk came
+first for 64.7% instead of 50.9%, and was in the top 20 for 94.5% instead of 79.6%.
+
 **Embedding.** The title and first paragraph are turned into a vector (a list of numbers describing their meaning), currently by
 [multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small) (int8 ONNX, ~118 MB).
 Input is capped at 256 tokens.
