@@ -68,6 +68,24 @@ function pictureHTML(x) {
 function videoMarks(x) {
   return `<svg class="icon play"><use href="#i-play"/></svg><span class="len">${clock(x.duration)}</span>`;
 }
+/* A row of 3 videos, after the 4th result, when 3 of the first 10 results are videos (not on the Videos tab,
+   which lists only videos anyway). They're taken out of the list, so no result shows twice. */
+const VIDEO_ROW = 3, ROW_AFTER = 4;
+function withVideoRow(results, query) {
+  const videos = tab === "video" ? [] : results.slice(0, 10).filter(x => x.duration != null).slice(0, VIDEO_ROW);
+  if (videos.length < VIDEO_ROW) return results.map((x, k) => resultHTML(x, k, query)).join("");
+  const rest = results.filter(x => !videos.includes(x)).map((x, k) => resultHTML(x, k, query));
+  rest.splice(Math.min(ROW_AFTER, rest.length), 0, videoRowHTML(videos));
+  return rest.join("");
+}
+function videoRowHTML(videos) {
+  return `<section class="vrow" aria-label="Videos"><h2>Videos</h2><div class="cards">${videos.map(x => {
+    const l = library[x.zim];
+    return `<a class="card" href="${esc(x.url)}"><span class="thumb">${x.image ?
+      `<img src="${esc(x.image)}" alt="" loading="lazy" decoding="async">` : ""}${videoMarks(x)}</span>
+      <span class="ct">${esc(x.title)}</span><span class="cs">${esc(l ? l.title : x.zim)}</span></a>`;
+  }).join("")}</div></section>`;
+}
 const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;  // 272 -> "4:32"
 // A picture that fails to load is removed, not shown as a broken image. A video keeps its grey box,
 // play mark and length.
@@ -449,7 +467,7 @@ async function search(q) {
   const seconds = ((performance.now() - started) / 1000).toFixed(2);
   const from = on < all ? ` from ${on} of ${all} libraries` : "";
   $("status").textContent = results.length ? `${results.length} results${from} (${seconds} seconds)` : `No results for “${q}”${from}.`;
-  $("results").innerHTML = results.map((x, k) => resultHTML(x, k, q)).join("");
+  $("results").innerHTML = withVideoRow(results, q);
   shown = { q, params, keys: new Set(results.map(resultKey)), asked: PAGE };
   drawMore(results.length === PAGE);
   scrollTo(0, 0);
