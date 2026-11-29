@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>zimantic</title>
+<link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css">
+<script>/* the theme picked in Tools, applied before the page draws so it doesn't flash the other colors */
+try { const t = localStorage.getItem("zimantic.theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}</script>
+
+<body class="home">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-apps" viewBox="0 0 24 24"><circle cx="5" cy="5" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="12" cy="19" r="2"/><circle cx="19" cy="19" r="2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8"/><circle cx="4.5" cy="12" r=".8"/><circle cx="4.5" cy="18" r=".8"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-tools" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+  <symbol id="i-system" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.2"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></symbol>
+</svg>
+
+<header class="top" id="top">
+  <div class="bar">
+    <a class="brand" href="/" aria-label="zimantic home">
+      <span class="brand-word">zimantic</span>
+    </a>
+    <form class="search" id="f" role="search" autocomplete="off">
+      <div class="box">
+        <svg class="icon lead" aria-hidden="true"><use href="#i-search"/></svg>
+        <input id="q" type="search" name="q" aria-label="Search" placeholder="Search your libraries" spellcheck="false" autofocus>
+        <button type="button" class="clear" id="clear" aria-label="Clear search"><svg class="icon"><use href="#i-x"/></svg></button>
+        <span class="sep" aria-hidden="true"></span>
+        <button type="submit" class="go" aria-label="Search"><svg class="icon"><use href="#i-search"/></svg></button>
+      </div>
+    </form>
+    <div class="actions">
+      <button type="button" class="round" id="apps-btn" aria-label="Libraries" aria-expanded="false" aria-controls="apps">
+        <svg class="icon fill"><use href="#i-apps"/></svg><span class="tip">Libraries</span>
+      </button>
+    </div>
+  </div>
+  <nav class="tabs-wrap" id="tabs-wrap" aria-label="Result types"><div class="tabs-inner">
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <button type="button" class="tab tools" id="tools-btn" aria-expanded="false" aria-controls="toolrow">
+      <svg class="icon"><use href="#i-tools"/></svg>Tools</button>
+  </div></nav>
+  <div class="toolrow" id="toolrow"><div><div class="inner" id="toolinner">
+    <label class="lang"><span>Language</span><select id="lang"></select></label>
+    <span class="theme" role="group" aria-label="Theme">
+      <button type="button" class="seg" data-theme-set="system" aria-pressed="true"><svg class="icon"><use href="#i-system"/></svg>System</button>
+      <button type="button" class="seg" data-theme-set="light" aria-pressed="false"><svg class="icon"><use href="#i-sun"/></svg>Light</button>
+      <button type="button" class="seg" data-theme-set="dark" aria-pressed="false"><svg class="icon"><use href="#i-moon"/></svg>Dark</button>
+    </span>
+  </div></div></div>
+</header>
+
+<main>
+  <p id="status" class="stats" role="status"></p>
+  <div id="results"></div>
+  <button type="button" class="more-results" id="more" hidden>More results</button>
+</main>
+<div class="scrim" id="scrim"></div>
+<section class="apps" id="apps" aria-label="Libraries" aria-hidden="true">
+  <div class="apps-head">
+    <h2>Libraries</h2><span class="n" id="apps-n"></span>
+    <span class="bulk"><button type="button" class="txt" id="all-on">All on</button><button type="button" class="txt" id="all-off">All off</button></span>
+  </div>
+  <div class="chips" id="kind-chips" role="group" aria-label="Show libraries of one type"></div>
+  <div class="sortrow">
+    <label for="lib-sort">Sort by</label>
+    <select id="lib-sort">
+      <option value="title">Title</option><option value="kind">Type</option><option value="language">Language</option>
+      <option value="size">Size</option><option value="date">Date</option>
+    </select>
+    <span class="viewtog" role="group" aria-label="View">
+      <button type="button" id="v-grid" aria-pressed="true" aria-label="Grid"><svg class="icon"><use href="#i-grid"/></svg></button>
+      <button type="button" id="v-list" aria-pressed="false" aria-label="List"><svg class="icon"><use href="#i-list"/></svg></button>
+    </span>
+  </div>
+  <div class="apps-body" id="apps-body"></div>
+  <div class="apps-foot"><span id="apps-note">Searches use the libraries that are on.</span><button type="button" class="txt" id="apps-done">Done</button></div>
+</section>
+<script src="/static/app.js"></script>
+</body>
+</html>
