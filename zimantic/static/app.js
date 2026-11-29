@@ -67,7 +67,8 @@ function updateSummary() {
 // Library picker: one checkbox per ZIM with its logo and title, all ticked, sorted by title.
 // (The libraries panel behind the 3x3 button replaces it later.)
 const pickerReady = libraryReady.then(() => {
-  const libs = Object.values(library).sort((a, b) => a.title.localeCompare(b.title));
+  const libs = Object.values(library).filter(l => l.index === "ready")  // only the ones a search can use
+    .sort((a, b) => a.title.localeCompare(b.title));
   if (libs.length < 2) return;  // one library: nothing to choose
   $("zims").innerHTML = libs.map(l =>
     `<label><input type="checkbox" value="${esc(l.name)}" checked>${logoHTML(l)}
