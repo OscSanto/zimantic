@@ -55,7 +55,7 @@ function resultHTML(x, k, query) {
             <svg class="icon dotsicon"><use href="#i-dots"/></svg></button>${aboutHTML(x, k, l)}</span></div>
       </div>
     </div>
-    <div class="body"><p class="snip">${highlight(x.lead, query)}</p>${pictureHTML(x)}</div>
+    <p class="snip">${highlight(x.lead, query)}</p>${pictureHTML(x)}
   </article>`;
 }
 // The result's picture. A video's (its poster) is wider, with a play mark and the video's length, and links

@@ -135,10 +135,13 @@ main > * { max-width: var(--col) }
 .crumb { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; line-height: 20px; min-width: 0 }
 .crumb > span:not(.popwrap) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .crumb .src { color: var(--fg); flex: none; max-width: 60% }
-.body { display: flex; align-items: flex-start; gap: 16px }
-.body .snip { flex: 1; min-width: 0 }
+/* With a picture: two columns, the picture beside the title and the paragraph together, so a result is no
+   taller than one without (92 px fits beside a title, location and 3 lines) */
+.res:has(> .pic) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px }
+.res > .head, .res > .snip { grid-column: 1 }
+.res > .pic { grid-column: 2; grid-row: 1 / span 2; align-self: center }
 /* The article's picture. White behind it in both themes: diagrams and formulas are drawn for a white page. */
-.pic { flex: none; width: 92px; height: 92px; margin-top: 8px; object-fit: cover; border-radius: 8px; background: #fff;
+.pic { width: 92px; height: 92px; object-fit: cover; border-radius: 8px; background: #fff;
   border: 1px solid var(--line) }
 @media (max-width: 480px) { .pic { width: 72px; height: 72px } }
 /* The row of 3 videos: cards side by side; on a phone they scroll sideways */
