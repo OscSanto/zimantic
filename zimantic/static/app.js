@@ -199,7 +199,7 @@ function searchedNames() {  // the libraries a search goes to: on, and of the ch
 function drawTabs() {
   const kinds = kindsOn();
   if (tab !== "all" && !kinds.some(([id]) => id === tab)) tab = "all";
-  $("tabs-wrap").hidden = kinds.length < 2;  // one type: tabs would only repeat All
+  $("tabs").hidden = kinds.length < 2;  // one type: its tab would only repeat All (Tools stays)
   const tabHTML = ([id, label]) =>
     `<button type="button" role="tab" class="tab" data-tab="${id}" aria-selected="${id === tab}">${esc(label)}</button>`;
   const shown = kinds.slice(0, MAX_TABS), more = kinds.slice(MAX_TABS);
@@ -232,6 +232,24 @@ $("tabs").addEventListener("click", e => {
 document.addEventListener("click", e => {
   if (!e.target.closest(".drop")) for (const b of document.querySelectorAll(".tab.more")) b.setAttribute("aria-expanded", "false");
 });
+
+/* ---------- Tools: a row that slides open under the tabs */
+$("tools-btn").onclick = () => {
+  const open = $("tools-btn").getAttribute("aria-expanded") !== "true";
+  $("tools-btn").setAttribute("aria-expanded", String(open));
+  $("toolrow").classList.toggle("open", open);
+};
+
+// Theme: System follows the device's light or dark setting; Light and Dark stay, remembered in this browser.
+const THEME_KEY = "zimantic.theme";
+function setTheme(t) {
+  if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  else delete document.documentElement.dataset.theme;
+  try { if (t === "system") localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, t); } catch (e) {}
+  for (const b of document.querySelectorAll("[data-theme-set]")) b.setAttribute("aria-pressed", String(b.dataset.themeSet === t));
+}
+setTheme(document.documentElement.dataset.theme || "system");
+$("toolinner").addEventListener("click", e => { const b = e.target.closest("[data-theme-set]"); if (b) setTheme(b.dataset.themeSet); });
 
 // The search lives in the address bar (/?q=asthma&zim=...&kind=...), so Back, bookmarks and shared links work.
 function searchParams(q) {

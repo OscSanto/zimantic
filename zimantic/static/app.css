@@ -24,7 +24,7 @@
   --shadow: 0 1px 6px rgba(0, 0, 0, .5); color-scheme: dark }
 
 * { box-sizing: border-box }
-body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.58 var(--font) }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.58 var(--font); transition: background .25s, color .25s }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0 }
 a { color: var(--link); text-decoration: none }
 :focus-visible { outline: 2px solid var(--sel-ink); outline-offset: 2px; border-radius: 6px }
@@ -72,9 +72,25 @@ body:not(.home) .box .lead { display: none }
 /* ---------- Tabs under the search bar: an underline slides to the chosen one */
 .tabs-wrap { border-bottom: 1px solid var(--line); padding-left: max(var(--rail), env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px)) }
+.tabs-inner { display: flex; align-items: flex-end; max-width: var(--col) }  /* Tools ends where the results column ends */
 .top.scrolled .tabs-wrap { border-bottom-color: transparent }
 body.home .tabs-wrap { display: none }
-.tabs { position: relative; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; max-width: var(--col) }
+.tabs { position: relative; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; min-width: 0; flex: 0 1 auto; max-width: var(--col) }
+.tabs[hidden] { display: none }
+.tab.tools { margin-left: auto; flex: none; border-radius: 8px 8px 0 0 }
+.tab.tools[aria-expanded="true"] { color: var(--fg); background: var(--chip) }
+
+/* Tools row: slides open under the tabs */
+.toolrow { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .22s cubic-bezier(.2, 0, 0, 1);
+  padding-left: max(var(--rail), env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)) }
+.toolrow.open { grid-template-rows: 1fr }
+.toolrow > div { overflow: hidden }
+body.home .toolrow { display: none }
+.toolrow .inner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-block: 10px; max-width: var(--col) }
+.theme { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 20px; background: var(--chip) }
+.seg { display: flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 16px; font-size: 13px; color: var(--muted); transition: background .2s, color .2s }
+.seg .icon { width: 15px; height: 15px }
+.seg[aria-pressed="true"] { background: var(--raise); color: var(--fg); box-shadow: 0 1px 3px rgba(0, 0, 0, .15) }
 .tabs::-webkit-scrollbar { display: none }
 .tab { display: flex; align-items: center; gap: 4px; padding: 8px 12px 11px; color: var(--muted); white-space: nowrap; font-size: 14px }
 .tab:hover { color: var(--fg) }
