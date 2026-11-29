@@ -176,8 +176,7 @@ body.home .actions { position: absolute; top: calc(12px + env(safe-area-inset-to
 .bulk { margin-left: auto; display: flex; gap: 4px }
 .txt { color: var(--sel-ink); font-size: 13px; font-weight: 500; padding: 6px 10px; border-radius: 16px }
 .txt:hover { background: var(--chip) }
-.chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 18px 10px; flex: none }
-.chips::-webkit-scrollbar { display: none }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 18px 10px; flex: none }  /* wraps: a mouse can't scroll a row sideways */
 .chip { flex: none; padding: 5px 12px; border-radius: 16px; border: 1px solid var(--line); font-size: 13px; color: var(--muted); white-space: nowrap }
 .chip span { color: var(--faint); font-size: 12px }
 .chip:hover { background: var(--chip) }
