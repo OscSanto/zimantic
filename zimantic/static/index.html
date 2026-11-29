@@ -10,6 +10,8 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-apps" viewBox="0 0 24 24"><circle cx="5" cy="5" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="12" cy="19" r="2"/><circle cx="19" cy="19" r="2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></symbol>
 </svg>
 
@@ -30,11 +32,12 @@
         <span class="sep" aria-hidden="true"></span>
         <button type="submit" class="go" aria-label="Search"><svg class="icon"><use href="#i-search"/></svg></button>
       </div>
-      <details id="picker" hidden>
-        <summary id="summary">Collections</summary>
-        <div id="zims"></div>
-      </details>
     </form>
+    <div class="actions">
+      <button type="button" class="round" id="apps-btn" aria-label="Libraries" aria-expanded="false" aria-controls="apps">
+        <svg class="icon fill"><use href="#i-apps"/></svg><span class="tip">Libraries</span>
+      </button>
+    </div>
   </div>
 </header>
 
@@ -42,6 +45,15 @@
   <p id="status" class="stats" role="status"></p>
   <div id="results"></div>
 </main>
+<div class="scrim" id="scrim"></div>
+<section class="apps" id="apps" aria-label="Libraries" aria-hidden="true">
+  <div class="apps-head">
+    <h2>Libraries</h2><span class="n" id="apps-n"></span>
+    <span class="bulk"><button type="button" class="txt" id="all-on">All on</button><button type="button" class="txt" id="all-off">All off</button></span>
+  </div>
+  <div class="apps-body" id="apps-body"></div>
+  <div class="apps-foot"><span id="apps-note">Searches use the libraries that are on.</span><button type="button" class="txt" id="apps-done">Done</button></div>
+</section>
 <script src="/static/app.js"></script>
 </body>
 </html>

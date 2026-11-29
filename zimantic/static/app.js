@@ -1,6 +1,5 @@
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
-const boxes = () => [...$("zims").querySelectorAll("input")];
 
 /* ---------- Libraries: title, creator, logo of each ZIM, from /api/library (read once) */
 const library = {};
@@ -58,25 +57,61 @@ function resultHTML(x, k, query) {
   </article>`;
 }
 
-// Summary line of the collapsed picker. None ticked searches everything, like all ticked.
-function updateSummary() {
-  const all = boxes().length, on = boxes().filter(b => b.checked).length;
-  $("summary").textContent = on === all || on === 0 ? `Libraries: All (${all})` : `Libraries: ${on} of ${all}`;
+/* ---------- Which libraries are on. All are on by default; the ones turned off are remembered in this browser
+   (localStorage), so a library added later starts on. A link with ?zim=... shows that choice without saving it. */
+const OFF_KEY = "zimantic.librariesOff";
+let off = new Set(loadOff());
+function loadOff() { try { return JSON.parse(localStorage.getItem(OFF_KEY)) || []; } catch (e) { return []; } }
+function saveOff() { try { localStorage.setItem(OFF_KEY, JSON.stringify([...off])); } catch (e) {} }
+const names = () => Object.keys(library);
+const onNames = () => names().filter(n => !off.has(n));
+
+const LANG = (() => { try { return new Intl.DisplayNames([navigator.language, "en"], { type: "language" }); } catch (e) { return null; } })();
+function languageLabel(l) {
+  if (l.languages.length > 1) return `${l.languages.length} languages`;
+  const code = l.languages[0];
+  if (!code) return "";
+  try { return (LANG && LANG.of(code)) || code; } catch (e) { return code; }
+}
+function sizeLabel(bytes) {
+  if (bytes == null) return "";
+  if (bytes >= 1e9) return (bytes / 1e9).toFixed(1) + " GB";
+  if (bytes >= 1e6) return Math.round(bytes / 1e6) + " MB";
+  return Math.max(1, Math.round(bytes / 1e3)) + " KB";
 }
 
-// Library picker: one checkbox per ZIM with its logo and title, all ticked, sorted by title.
-// (The libraries panel behind the 3x3 button replaces it later.)
-const pickerReady = libraryReady.then(() => {
+/* ---------- Libraries panel (the 3x3 button): tap a library to turn it on or off */
+function libraryTile(l) {
+  const on = !off.has(l.name), meta = [languageLabel(l), sizeLabel(l.size)].filter(Boolean).join(" · ");
+  return `<button type="button" class="tile" role="switch" aria-checked="${on}" data-name="${esc(l.name)}" title="${esc(l.title)}">
+    ${logoHTML(l)}<span class="t">${esc(l.title)}</span><span class="m">${esc(meta)}</span>
+    <svg class="icon tick" aria-hidden="true"><use href="#i-check"/></svg></button>`;
+}
+function drawApps() {
   const libs = Object.values(library).sort((a, b) => a.title.localeCompare(b.title));
-  if (libs.length < 2) return;  // one library: nothing to choose
-  $("zims").innerHTML = libs.map(l =>
-    `<label><input type="checkbox" value="${esc(l.name)}" checked>${logoHTML(l)}
-      <span class="lib"><span>${esc(l.title)}</span><small>${esc(l.name)}</small></span></label>`).join("");
-  $("picker").hidden = false;
-  updateSummary();
+  $("apps-n").textContent = `${onNames().length} of ${libs.length} on`;
+  $("apps-body").innerHTML = `<div class="grid">${libs.map(libraryTile).join("")}</div>`;
+}
+let openedWith = "";  // which libraries were on when the panel opened, to rerun the search if that changed
+function openApps(open) {
+  $("apps").classList.toggle("open", open);
+  $("apps").setAttribute("aria-hidden", String(!open));
+  $("scrim").classList.toggle("open", open);
+  $("apps-btn").setAttribute("aria-expanded", String(open));
+  if (open) { openedWith = onNames().join(); drawApps(); $("apps-done").focus(); return; }
+  const searching = $("q").value.trim() && !document.body.classList.contains("home");
+  if (onNames().join() !== openedWith && searching) $("f").requestSubmit();
+}
+$("apps-btn").onclick = () => openApps(!$("apps").classList.contains("open"));
+$("scrim").onclick = $("apps-done").onclick = () => openApps(false);
+$("apps-body").addEventListener("click", e => {
+  const t = e.target.closest(".tile");
+  if (!t) return;
+  if (off.has(t.dataset.name)) off.delete(t.dataset.name); else off.add(t.dataset.name);
+  saveOff(); drawApps();
 });
-
-$("zims").onchange = updateSummary;
+$("all-on").onclick = () => { off.clear(); saveOff(); drawApps(); };
+$("all-off").onclick = () => { off = new Set(names()); saveOff(); drawApps(); };
 
 /* ---------- Search box: the clear button shows only when there is text */
 function hasText() { return $("f").classList.toggle("has-text", $("q").value.length > 0); }
@@ -86,9 +121,9 @@ $("clear").onclick = () => { $("q").value = ""; hasText(); $("q").focus(); };
 // The search lives in the address bar (/?q=asthma&zim=...), so Back, bookmarks and shared links work.
 function searchParams(q) {
   const params = new URLSearchParams({q});
-  const ticked = boxes().filter(b => b.checked);
-  if (ticked.length < boxes().length)  // all ticked (or none): send no zim, which searches everything
-    for (const box of ticked) params.append("zim", box.value);  // ?zim=a&zim=b
+  const on = onNames();
+  if (on.length < names().length)  // all on: send no zim, which searches everything
+    for (const name of on) params.append("zim", name);  // ?zim=a&zim=b
   return params;
 }
 
@@ -110,10 +145,9 @@ async function fromAddress() {
     $("status").textContent = ""; $("results").innerHTML = "";
     return;
   }
-  await pickerReady;
+  await libraryReady;
   const zims = url.getAll("zim");
-  for (const box of boxes()) box.checked = !zims.length || zims.includes(box.value);
-  if (boxes().length) updateSummary();
+  off = zims.length ? new Set(names().filter(n => !zims.includes(n))) : new Set(loadOff());
   $("q").value = q; hasText();
   search(q, url);
 }
@@ -123,6 +157,13 @@ fromAddress();
 async function search(q, params) {
   document.body.classList.remove("home");  // the start page becomes the results page
   document.title = `${q} - zimantic`;
+  await libraryReady;
+  const on = onNames().length, all = names().length;
+  if (all && !on) {
+    $("status").textContent = "All libraries are off. Turn some on with the Libraries button (top right).";
+    $("results").innerHTML = "";
+    return;
+  }
   $("results").classList.add("loading");  // dim the old results until the new ones arrive
   const started = performance.now();
 
@@ -131,10 +172,10 @@ async function search(q, params) {
   $("results").classList.remove("loading");
   if (!r.ok) { $("status").textContent = "Search failed. Is the server still running?"; return; }
   const results = await r.json();
-  await libraryReady;
 
   const seconds = ((performance.now() - started) / 1000).toFixed(2);
-  $("status").textContent = results.length ? `${results.length} results (${seconds} seconds)` : `No results for “${q}”.`;
+  const from = on < all ? ` from ${on} of ${all} libraries` : "";
+  $("status").textContent = results.length ? `${results.length} results${from} (${seconds} seconds)` : `No results for “${q}”${from}.`;
   $("results").innerHTML = results.map((x, k) => resultHTML(x, k, q)).join("");
   scrollTo(0, 0);
 }
@@ -151,7 +192,11 @@ $("results").addEventListener("click", e => {
   b.setAttribute("aria-expanded", b.getAttribute("aria-expanded") === "true" ? "false" : "true");
 });
 document.addEventListener("click", e => { if (!e.target.closest(".popwrap")) closePops(); });
-document.addEventListener("keydown", e => { if (e.key === "Escape") closePops(); });
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  closePops();
+  if ($("apps").classList.contains("open")) { openApps(false); $("apps-btn").focus(); }
+});
 
 /* ---------- Sticky header: a shadow once scrolled. On phones it hides while scrolling down (more room to
    read) and comes back as soon as you scroll up, like a search engine's results page. */

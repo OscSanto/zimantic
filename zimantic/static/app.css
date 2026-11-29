@@ -112,16 +112,50 @@ main > * { max-width: var(--col) }
 
 @keyframes rise { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
 
-/* Collections picker (until the libraries panel replaces it) */
-#picker { color: var(--muted); padding: 8px 6px 0 }
-#picker summary { cursor: pointer; padding: .3rem 0 }
-#zims { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 2px; padding-bottom: 8px }
-#zims label { display: flex; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 8px; cursor: pointer; min-width: 0 }
-#zims label:hover { background: var(--chip) }
-#zims .logo { width: 26px; height: 26px } #zims .logo img { width: 18px; height: 18px }
-#zims .lib { display: flex; flex-direction: column; min-width: 0; line-height: 1.3 }
-#zims .lib span { color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-#zims .lib small { color: var(--faint); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+/* ---------- The 3x3 Libraries button, top right (on the start page too) */
+.actions { margin-left: auto; display: flex; align-items: center; height: 46px; flex: none }
+body.home .actions { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px)) }
+.round { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; color: var(--muted); position: relative; transition: background .15s }
+.round:hover, .round[aria-expanded="true"] { background: var(--chip) }
+.round .icon { width: 22px; height: 22px }
+.icon.fill { fill: currentColor; stroke: none }
+.tip { position: absolute; top: 46px; right: 0; white-space: nowrap; background: var(--fg); color: var(--bg); font-size: 12px;
+  padding: 4px 8px; border-radius: 4px; opacity: 0; pointer-events: none; transition: opacity .15s .4s }
+.round:hover .tip { opacity: .92 }
+.round[aria-expanded="true"] .tip { opacity: 0 }
+
+/* Libraries panel: drops from the button on wide screens, fills the screen on phones */
+.scrim { position: fixed; inset: 0; z-index: 30; display: none }
+.scrim.open { display: block }
+.apps { position: fixed; z-index: 31; top: calc(64px + env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px));
+  width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 88px); display: flex; flex-direction: column;
+  background: var(--raise); border-radius: 16px; box-shadow: 0 4px 22px rgba(0, 0, 0, .22);
+  visibility: hidden; opacity: 0; transform: scale(.97); transform-origin: top right;
+  transition: opacity .14s, transform .14s cubic-bezier(.2, 0, 0, 1), visibility 0s .14s }
+.apps.open { visibility: visible; opacity: 1; transform: none; transition: opacity .14s, transform .14s cubic-bezier(.2, 0, 0, 1) }
+.apps-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 16px 18px 8px }
+.apps-head h2 { margin: 0; font-size: 17px; font-weight: 600 }
+.apps-head .n { color: var(--faint); font-size: 13px }
+.bulk { margin-left: auto; display: flex; gap: 4px }
+.txt { color: var(--sel-ink); font-size: 13px; font-weight: 500; padding: 6px 10px; border-radius: 16px }
+.txt:hover { background: var(--chip) }
+.apps-body { overflow-y: auto; padding: 4px 10px 8px; min-height: 0 }
+.apps-foot { display: flex; align-items: center; gap: 12px; padding: 10px 12px 12px 18px; border-top: 1px solid var(--line); color: var(--faint); font-size: 12.5px }
+.apps-foot .txt { margin-left: auto }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 4px }
+.tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 8px 10px; border-radius: 12px;
+  text-align: center; min-width: 0; transition: background .15s, opacity .15s }
+.tile:hover { background: var(--chip) }
+.tile .logo { width: 44px; height: 44px } .tile .logo img { width: 28px; height: 28px }
+.tile .logo.letter::after { font-size: 18px }
+.tile .t { font-size: 12.5px; line-height: 1.3; color: var(--fg); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+.tile .m { font-size: 11px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100% }
+.tick { position: absolute; top: 8px; right: 8px; width: 18px; height: 18px; padding: 3px; border-radius: 50%;
+  background: var(--sel-ink); color: var(--raise); stroke-width: 3; transition: transform .15s, opacity .15s }
+.tile[aria-checked="false"] { opacity: .5 }
+.tile[aria-checked="false"] .logo { filter: grayscale(1) }
+.tile[aria-checked="false"] .tick { opacity: 0; transform: scale(.6) }
 
 /* ---------- Narrow screens */
 @media (max-width: 900px) { :root { --rail: 16px } body:not(.home) .brand { width: auto } body:not(.home) .brand-word { display: none }
@@ -131,6 +165,8 @@ main > * { max-width: var(--col) }
   .box { padding-left: 14px; height: 44px }
   .sep, .go { display: none }
   body.home .brand-word { font-size: 36px }
+  .apps { top: 0; right: 0; bottom: 0; left: 0; width: 100%; max-height: none; border-radius: 0;
+    padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px) }
   .pop { position: fixed; top: auto; left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px));
     bottom: calc(12px + env(safe-area-inset-bottom, 0px)); width: auto }  /* a panel along the bottom of the screen */
   .title { font-size: 18px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical }
