@@ -1,6 +1,7 @@
 import codecs
 import posixpath
 import re
+from html import unescape
 from html.parser import HTMLParser
 from urllib.parse import unquote
 
@@ -82,6 +83,53 @@ def first_paragraph(html: bytes) -> str: # "" if no paragraph was long enough (t
     return parser.lead  
 
 
+# ---------- The article's picture, shown next to its search result
+IMG_TAG = re.compile(rb"<(img|video)\b[^>]*>", re.I)  # a video's picture is its poster (TED talks)
+IMG_ATTR = re.compile(r"""([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
+STYLE_PX = re.compile(r"(?:^|;)\s*(width|height)\s*:\s*(\d+(?:\.\d+)?)px", re.I)
+NOT_A_PICTURE = re.compile(r"icon|math|emoji|avatar", re.I)  # in class or id: Wikipedia formulas, site icons
+MIN_IMAGE_SIDE = 60  # px; anything smaller is an icon, a flag or an inline formula
+MAX_IMAGES = 3       # candidates per page; the build drops the ones many pages share (see build._write_images)
+
+
+def image_candidates(zim: Archive, html: bytes, page_path: str) -> list[int]:
+    """Entry ids of up to MAX_IMAGES images in the page's first CHUNK bytes that could be its picture:
+    <img> sources and <video> posters, in page order.
+
+    Skipped: tiny images (width or height under MIN_IMAGE_SIDE, from attributes or inline style),
+    icons and formulas (class or id), hidden ones, images from other sites, and anything not in the ZIM
+    as an image. Site logos and buttons pass these checks (cooking.stackexchange's logo, TED's
+    "back to list" image, gobyexample's run button are on every page), which is why the build keeps
+    several candidates and later drops images that many pages share.
+    A regular expression over the bytes, not the paragraph parser: ~0.05 ms per page.
+    """
+    found = []
+    for tag in IMG_TAG.finditer(html, 0, CHUNK):
+        attrs = {m[1].lower(): unescape(m[2] if m[2] is not None else m[3])
+                 for m in IMG_ATTR.finditer(tag[0].decode("utf-8", "ignore"))}
+        sides = [attrs.get("width"), attrs.get("height")] + [px for _, px in STYLE_PX.findall(attrs.get("style", ""))]
+        try:
+            if any(side and float(side) < MIN_IMAGE_SIDE for side in sides):
+                continue
+        except ValueError:  # width="100%"
+            pass
+        src = attrs.get("poster" if tag[1].lower() == b"video" else "src", "").split("#")[0].split("?")[0]
+        if (not src or src.startswith(("data:", "http:", "https:", "//")) or attrs.get("aria-hidden") == "true"
+                or NOT_A_PICTURE.search(attrs.get("class", "") + " " + attrs.get("id", ""))):
+            continue
+        path = posixpath.normpath(posixpath.join(posixpath.dirname(page_path), unquote(src)))
+        if not zim.has_entry_by_path(path):
+            continue
+        entry = zim.get_entry_by_path(path)
+        if entry.is_redirect:
+            entry = entry.get_redirect_entry()
+        if entry._index not in found and entry.get_item().mimetype.startswith("image/"):
+            found.append(entry._index)
+            if len(found) == MAX_IMAGES:
+                break
+    return found
+
+
 def storage_order(zim: Archive) -> np.ndarray:
     """Entry ids in the order their content is stored in the file (libzim's iter_efficient).
 
@@ -116,15 +164,16 @@ def storage_order_and_page_sizes(zim: Archive) -> tuple[np.ndarray, np.ndarray]:
 
 
 def read_entry(zim: Archive, i: int):
-    """Return (id, title, lead, path, target_id) for an HTML page, or None for anything else.
+    """Return (id, title, lead, path, target_id, image ids) for an HTML page, or None for anything else.
 
     Redirects (real ones, and small meta refresh pages) get lead "" and the
     path and id of the page they point to, so they are searchable by title only.
+    image ids: the page's candidate pictures (image_candidates), [] for redirects.
     """
     entry = zim.get_entry_by_id(i)
     if entry.is_redirect:
         target = entry.get_redirect_entry()
-        return i, entry.title, "", target.path, target._index
+        return i, entry.title, "", target.path, target._index, []
     
     item = entry.get_item()
     if not item.mimetype.startswith("text/html"): 
@@ -139,5 +188,5 @@ def read_entry(zim: Archive, i: int):
         if not zim.has_entry_by_path(path):
             return None
         target = zim.get_entry_by_path(path)
-        return i, entry.title, "", target.path, target._index
-    return i, entry.title, first_paragraph(html), entry.path, None
+        return i, entry.title, "", target.path, target._index, []
+    return i, entry.title, first_paragraph(html), entry.path, None, image_candidates(zim, html, entry.path)

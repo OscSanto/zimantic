@@ -38,6 +38,16 @@ def serve(searchClass, port: int) -> None:
         content, mimetype = searchClass.icons[name]
         return Response(content, media_type=mimetype, headers={"Cache-Control": "max-age=86400"})
 
+    # An image from inside a ZIM, for a result's picture ("image" in /api/search). Only image entries are
+    # served. Not under the search lock: reading one image doesn't wait for a search to finish.
+    @app.get("/api/image")
+    def image(zim: str, path: str):
+        found = searchClass.image(zim, path)
+        if not found:
+            raise HTTPException(404, "no such image in this ZIM")
+        content, mimetype = found
+        return Response(content, media_type=mimetype, headers={"Cache-Control": "max-age=86400"})
+
     # TODO: limit has multiple duplicates in config.yaml, here, and server.py with conflicting logic
     @app.get("/api/search")
     def api_search(q: str, zim: list[str] | None = Query(None), limit: int = Query(searchClass.cfg["results"], ge=1, le=100)):
