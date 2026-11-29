@@ -24,6 +24,8 @@ SCHEMA = """
 CREATE VIRTUAL TABLE IF NOT EXISTS docs USING fts5(
     title, lead UNINDEXED, path UNINDEXED, target UNINDEXED, tokenize='unicode61 remove_diacritics 2');
 CREATE TABLE IF NOT EXISTS vecs(id INTEGER PRIMARY KEY, v BLOB);  -- float16, dropped once .faiss is written
+-- possible pictures per page (zim.image_candidates), dropped once the images table is written
+CREATE TABLE IF NOT EXISTS image_candidates(id INTEGER, rank INTEGER, image INTEGER);
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value);
 -- meta keys: order = "storage" or "id" (reading order); next = position in that order to resume from; done
 """
@@ -124,6 +126,7 @@ def build(zim_path: Path, index_dir, embedder, batch_tokens: int, workers: int) 
     print(f"{zim_path.stem}: writing vector index")
     _write_faiss(db, faiss_path)
     with db:
+        _write_images(db)
         db.execute("DROP TABLE vecs")
         db.execute("INSERT OR REPLACE INTO meta VALUES ('done', 1)")
     db.execute("VACUUM")
@@ -222,10 +225,30 @@ def embed_windows(zim, order, start: int, stop: int, embedder, batch_tokens: int
 def _save(db, rows, vectors: dict, next_position: int) -> None:
     """Store a window, its vectors and the resume point in one transaction."""
     with db:
-        db.executemany("INSERT INTO docs(rowid, title, lead, path, target) VALUES (?, ?, ?, ?, ?)", rows)
+        db.executemany("INSERT INTO docs(rowid, title, lead, path, target) VALUES (?, ?, ?, ?, ?)",
+                       [row[:5] for row in rows])
+        db.executemany("INSERT INTO image_candidates VALUES (?, ?, ?)",
+                       [(row[0], rank, image) for row in rows for rank, image in enumerate(row[5])])
         db.executemany("INSERT INTO vecs VALUES (?, ?)",
                        [(i, v.astype(np.float16).tobytes()) for i, v in vectors.items()])
         db.execute("INSERT OR REPLACE INTO meta VALUES ('next', ?)", (next_position,))
+
+
+# An image that more pages than this have among their candidates belongs to the site, not to an article
+# (a logo, a button, a "part of a series" banner). Small ZIMs use a quarter of their pages instead.
+SHARED_IMAGE = 10
+
+
+def _write_images(db) -> None:
+    """images(id, image): each page's first candidate picture that few other pages share."""
+    pages = db.execute("SELECT COUNT(DISTINCT id) FROM image_candidates").fetchone()[0]
+    db.execute("CREATE TABLE images(id INTEGER PRIMARY KEY, image INTEGER)")  # page id -> image entry id
+    db.execute("""INSERT INTO images SELECT id, image FROM (
+                      SELECT id, image, ROW_NUMBER() OVER (PARTITION BY id ORDER BY rank) AS n
+                      FROM image_candidates
+                      WHERE image NOT IN (SELECT image FROM image_candidates GROUP BY image HAVING COUNT(*) > ?))
+                  WHERE n = 1""", (min(SHARED_IMAGE, max(2, pages // 4)),))
+    db.execute("DROP TABLE image_candidates")
 
 
 def _load(rows):

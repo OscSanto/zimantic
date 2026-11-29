@@ -50,6 +50,12 @@ questions and descriptions.
 - it skips stylesheets, scripts and footnote markers like `[1]` inside the paragraph;
 - it keeps at most 1,000 characters.
 
+**The article's picture.** The build also keeps one picture per article, shown next to its search result: the
+first `<img>` (or `<video>` poster) in the page that isn't tiny (under 60 px), an icon, a formula or hidden. Images
+that more than 10 pages share are left out, since those are the site's logo or buttons, not the article's.
+Only the image's entry number is stored (about 80 KB for 6,000 pictures). Indexes built before this have no
+pictures until rebuilt.
+
 **Other ZIMs** (Stack Exchange, Gutenberg, TED, …) aren't refused: `build` runs on any ZIM and applies the same
 first-paragraph rule to every HTML page. But nothing has been tuned or tested for them, so results depend on how
 each site lays out its pages. PDFs inside a ZIM are skipped.
