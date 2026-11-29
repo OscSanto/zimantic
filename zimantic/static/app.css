@@ -69,6 +69,27 @@ body.home .search { width: min(584px, 100%) }
 body.home .box .lead { display: block }
 body:not(.home) .box .lead { display: none }
 
+/* ---------- Tabs under the search bar: an underline slides to the chosen one */
+.tabs-wrap { border-bottom: 1px solid var(--line); padding-left: max(var(--rail), env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px)) }
+.top.scrolled .tabs-wrap { border-bottom-color: transparent }
+body.home .tabs-wrap { display: none }
+.tabs { position: relative; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; max-width: var(--col) }
+.tabs::-webkit-scrollbar { display: none }
+.tab { display: flex; align-items: center; gap: 4px; padding: 8px 12px 11px; color: var(--muted); white-space: nowrap; font-size: 14px }
+.tab:hover { color: var(--fg) }
+.tab[aria-selected="true"] { color: var(--sel-ink); font-weight: 500 }
+.tab .icon { width: 16px; height: 16px }
+.ink { position: absolute; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--sel-ink);
+  transition: left .25s cubic-bezier(.2, 0, 0, 1), width .25s cubic-bezier(.2, 0, 0, 1) }
+.drop { position: static }
+.menu { position: fixed; z-index: 25; min-width: 180px; margin-top: 2px; background: var(--raise); border-radius: 8px;
+  box-shadow: 0 4px 22px rgba(0, 0, 0, .22); padding: 6px 0; display: none }
+.tab.more[aria-expanded="true"] + .menu { display: block }
+.menu button { display: block; width: 100%; padding: 8px 16px; text-align: left; font-size: 14px }
+.menu button:hover { background: var(--chip) }
+.menu button[aria-checked="true"] { color: var(--sel-ink); font-weight: 500 }
+
 /* ---------- Results column */
 main { padding-left: max(var(--rail), env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
   padding-block: 4px 64px }

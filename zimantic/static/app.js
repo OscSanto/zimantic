@@ -184,12 +184,61 @@ function hasText() { return $("f").classList.toggle("has-text", $("q").value.len
 $("q").addEventListener("input", hasText);
 $("clear").onclick = () => { $("q").value = ""; hasText(); $("q").focus(); };
 
-// The search lives in the address bar (/?q=asthma&zim=...), so Back, bookmarks and shared links work.
+/* ---------- Tabs: All, then one per type among the libraries that are on (the first 5; the rest under More).
+   A tab narrows the search to that type; it doesn't change which libraries are on. */
+let tab = "all";
+const MAX_TABS = 5;
+function kindsOn() {
+  const on = new Set(onNames().map(n => kindOf(library[n])[0]));
+  return [...KINDS, OTHER].filter(([id]) => on.has(id));
+}
+function searchedNames() {  // the libraries a search goes to: on, and of the chosen tab's type
+  return onNames().filter(n => tab === "all" || kindOf(library[n])[0] === tab);
+}
+function drawTabs() {
+  const kinds = kindsOn();
+  if (tab !== "all" && !kinds.some(([id]) => id === tab)) tab = "all";
+  $("tabs-wrap").hidden = kinds.length < 2;  // one type: tabs would only repeat All
+  const tabHTML = ([id, label]) =>
+    `<button type="button" role="tab" class="tab" data-tab="${id}" aria-selected="${id === tab}">${esc(label)}</button>`;
+  const shown = kinds.slice(0, MAX_TABS), more = kinds.slice(MAX_TABS);
+  const moreOn = more.find(([id]) => id === tab);
+  $("tabs").innerHTML = tabHTML(["all", "All"]) + shown.map(tabHTML).join("") +
+    (more.length ? `<span class="drop"><button type="button" class="tab more" aria-haspopup="menu" aria-expanded="false"
+        aria-selected="${!!moreOn}">${esc(moreOn ? moreOn[1] : "More")}<svg class="icon"><use href="#i-down"/></svg></button>
+        <span class="menu" role="menu">${more.map(([id, label]) =>
+          `<button type="button" role="menuitemradio" data-tab="${id}" aria-checked="${id === tab}">${esc(label)}</button>`).join("")}</span></span>` : "") +
+    `<span class="ink" aria-hidden="true"></span>`;
+  moveInk();
+}
+// The underline slides to the chosen tab.
+function moveInk() {
+  const ink = $("tabs").querySelector(".ink"), sel = $("tabs").querySelector('.tab[aria-selected="true"]');
+  if (!ink || !sel) return;
+  ink.style.left = sel.offsetLeft + 8 + "px";
+  ink.style.width = sel.offsetWidth - 16 + "px";
+}
+addEventListener("resize", moveInk);
+$("tabs").addEventListener("click", e => {
+  const more = e.target.closest(".tab.more");
+  if (more) { more.setAttribute("aria-expanded", String(more.getAttribute("aria-expanded") !== "true")); return; }
+  const t = e.target.closest("[data-tab]");
+  if (!t || t.dataset.tab === tab) return;
+  tab = t.dataset.tab;
+  drawTabs();
+  $("f").requestSubmit();
+});
+document.addEventListener("click", e => {
+  if (!e.target.closest(".drop")) for (const b of document.querySelectorAll(".tab.more")) b.setAttribute("aria-expanded", "false");
+});
+
+// The search lives in the address bar (/?q=asthma&zim=...&kind=...), so Back, bookmarks and shared links work.
 function searchParams(q) {
   const params = new URLSearchParams({q});
   const on = onNames();
   if (on.length < names().length)  // all on: send no zim, which searches everything
     for (const name of on) params.append("zim", name);  // ?zim=a&zim=b
+  if (tab !== "all") params.set("kind", tab);
   return params;
 }
 
@@ -199,7 +248,7 @@ $("f").onsubmit = e => {
   if (!q) return;
   const params = searchParams(q);
   if (location.search !== "?" + params) history.pushState(null, "", "?" + params);
-  search(q, params);
+  search(q);
 };
 
 // Show what the address bar says: the start page, or a search (on load, Back and Forward).
@@ -214,22 +263,26 @@ async function fromAddress() {
   await libraryReady;
   const zims = url.getAll("zim");
   off = zims.length ? new Set(names().filter(n => !zims.includes(n))) : new Set(loadOff());
+  tab = url.get("kind") || "all";
   $("q").value = q; hasText();
-  search(q, url);
+  search(q);
 }
 addEventListener("popstate", fromAddress);
 fromAddress();
 
-async function search(q, params) {
+async function search(q) {
   document.body.classList.remove("home");  // the start page becomes the results page
   document.title = `${q} - zimantic`;
   await libraryReady;
-  const on = onNames().length, all = names().length;
-  if (all && !on) {
+  drawTabs();
+  const searched = searchedNames(), on = searched.length, all = names().length;
+  if (all && !onNames().length) {
     $("status").textContent = "All libraries are off. Turn some on with the Libraries button (top right).";
     $("results").innerHTML = "";
     return;
   }
+  const params = new URLSearchParams({q});
+  if (on < all) for (const name of searched) params.append("zim", name);
   $("results").classList.add("loading");  // dim the old results until the new ones arrive
   const started = performance.now();
 
