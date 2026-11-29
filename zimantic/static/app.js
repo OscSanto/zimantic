@@ -55,12 +55,25 @@ function resultHTML(x, k, query) {
             <svg class="icon dotsicon"><use href="#i-dots"/></svg></button>${aboutHTML(x, k, l)}</span></div>
       </div>
     </div>
-    <div class="body"><p class="snip">${highlight(x.lead, query)}</p>${x.image ?
-      `<img class="pic" src="${esc(x.image)}" alt="" loading="lazy" decoding="async">` : ""}</div>
+    <div class="body"><p class="snip">${highlight(x.lead, query)}</p>${pictureHTML(x)}</div>
   </article>`;
 }
-// A picture that fails to load is removed, not shown as a broken image.
-document.addEventListener("error", e => { if (e.target.classList && e.target.classList.contains("pic")) e.target.remove(); }, true);
+// The result's picture. A video's (its poster) is wider, with a play mark and the video's length, and links
+// to the video page.
+function pictureHTML(x) {
+  const img = x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy" decoding="async">` : "";
+  if (x.duration == null) return img && img.replace("<img", '<img class="pic"');
+  return `<a class="pic vid" href="${esc(x.url)}" tabindex="-1" aria-hidden="true">${img}${videoMarks(x)}</a>`;
+}
+function videoMarks(x) {
+  return `<svg class="icon play"><use href="#i-play"/></svg><span class="len">${clock(x.duration)}</span>`;
+}
+const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;  // 272 -> "4:32"
+// A picture that fails to load is removed, not shown as a broken image. A video keeps its grey box,
+// play mark and length.
+document.addEventListener("error", e => {
+  if (e.target.tagName === "IMG" && e.target.closest(".pic, .thumb")) e.target.remove();
+}, true);
 
 /* ---------- Which libraries are on. All are on by default; the ones turned off are remembered in this browser
    (localStorage), so a library added later starts on. A link with ?zim=... shows that choice without saving it. */
