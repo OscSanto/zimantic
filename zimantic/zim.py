@@ -130,6 +130,23 @@ def image_candidates(zim: Archive, html: bytes, page_path: str) -> list[int]:
     return found
 
 
+# ---------- Video pages (TED ZIMs)
+# A TED talk's page lists its title in ~25 languages as <p> elements before the description, so the
+# first-paragraph rule took a translated title: "5 things you should know about back pain" was stored as its
+# Polish title, with no description. The description in the talk's own language is marked "lang-default".
+DESCRIPTION = re.compile(rb'<p class="description lang-default">(.*?)</p>', re.S)
+TAG = re.compile(r"<[^>]+>")
+
+
+def page_description(html: bytes) -> str:
+    """A video page's own description (TED ZIMs), cut like a first paragraph; "" for other pages."""
+    found = DESCRIPTION.search(html)
+    if not found:
+        return ""
+    text = " ".join(unescape(TAG.sub(" ", found[1].decode("utf-8", "ignore"))).split())
+    return text[:MAX_LEAD] if len(text) >= MIN_LEAD else ""
+
+
 def storage_order(zim: Archive) -> np.ndarray:
     """Entry ids in the order their content is stored in the file (libzim's iter_efficient).
 
@@ -189,4 +206,5 @@ def read_entry(zim: Archive, i: int):
             return None
         target = zim.get_entry_by_path(path)
         return i, entry.title, "", target.path, target._index, []
-    return i, entry.title, first_paragraph(html), entry.path, None, image_candidates(zim, html, entry.path)
+    lead = page_description(html) or first_paragraph(html)
+    return i, entry.title, lead, entry.path, None, image_candidates(zim, html, entry.path)
