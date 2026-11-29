@@ -252,6 +252,8 @@ kiwix-serve --port 8080 zims/*.zim       # matches the default kiwix_url in conf
 If a build stops, run it again and it will automatically pick up where it left off.
 
 To rebuild a ZIM, delete its `.sqlite` and `.faiss` from `index_dir` first.
+Do the same after replacing a ZIM with a newer file of the same name: each index saves the UUID of the ZIM it was
+built from, and `serve` skips an index whose ZIM file now has a different UUID (a build won't resume on one either).
 Restart `serve` after building a new index so it picks it up.
 
 Each ZIM gets two files in `index_dir`: `<name>.sqlite` (titles, first paragraphs) and

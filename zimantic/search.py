@@ -30,9 +30,31 @@ class Search:
 
             zim_path = Path(cfg["zim_dir"]) / f"{db_path.stem}.zim"
             zimArchive = Archive(str(zim_path)) if zim_path.exists() else None # libzim file handler. reads header and directory pointers
+            if zimArchive and not self._same_zim(db, db_path.stem, zimArchive):
+                db.close()
+                continue
             searcher = Searcher(zimArchive) if zimArchive and zimArchive.has_fulltext_index else None #Xapian full text list for the ZIM
             
             self.indexes[db_path.stem] = (db, faissIndex, zimArchive, searcher) 
+
+    @staticmethod
+    def _same_zim(db, name: str, zim: Archive) -> bool:
+        """Whether the index was built from this ZIM file, by the UUID the build saved (see build.py).
+
+        A newer ZIM saved under the old name has other entry numbers, and full-text hits (entry numbers in the
+        new file) would be looked up as rows of the old index: wrong articles, with no error. So such an index
+        is skipped. Indexes built before UUIDs were saved have none and are used as before.
+        """
+        row = db.execute("SELECT value FROM meta WHERE key = 'zim_uuid'").fetchone()
+        if row is None:
+            print(f"zimantic: {name}: index has no ZIM UUID (built before they were saved), so it can't be checked "
+                  f"against the ZIM file. Rebuild it to have it checked")
+            return True
+        if row[0] != str(zim.uuid):
+            print(f"zimantic: skipping {name}: its index was built from a different file with this name "
+                  f"(ZIM UUID {row[0]}, the file now has {zim.uuid}). Delete its .sqlite and .faiss and build again")
+            return False
+        return True
 
     def search(self, query: str, zim: list[str] | None = None, limit: int = 20) -> list[dict]:
         names = []
