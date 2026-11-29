@@ -4,7 +4,8 @@ const boxes = () => [...$("zims").querySelectorAll("input")];
 
 /* ---------- Libraries: title, creator, logo of each ZIM, from /api/library (read once) */
 const library = {};
-fetch("/api/library").then(r => r.json()).then(list => { for (const l of list) library[l.name] = l; });
+const libraryReady = fetch("/api/library").then(r => r.json())
+  .then(list => { for (const l of list) library[l.name] = l; }).catch(() => {});  // no logos, still searchable
 
 // The ZIM's own logo, or the first letter of its title on a colored disc when it has none (or it fails).
 function logoHTML(l) {
@@ -64,7 +65,7 @@ function updateSummary() {
 }
 
 // Collection picker: one checkbox per ZIM, all ticked.
-fetch("/api/zims").then(r => r.json()).then(zims => {
+const pickerReady = fetch("/api/zims").then(r => r.json()).then(zims => {
   if (zims.length < 2) return;  // one collection: nothing to choose
   $("zims").innerHTML = zims.map(z =>
     `<label><input type="checkbox" value="${esc(z)}" checked> ${esc(z)}</label>`).join("");
@@ -75,34 +76,65 @@ fetch("/api/zims").then(r => r.json()).then(zims => {
 $("zims").onchange = updateSummary;
 
 /* ---------- Search box: the clear button shows only when there is text */
-const hasText = () => $("f").classList.toggle("has-text", $("q").value.length > 0);
+function hasText() { return $("f").classList.toggle("has-text", $("q").value.length > 0); }
 $("q").addEventListener("input", hasText);
 $("clear").onclick = () => { $("q").value = ""; hasText(); $("q").focus(); };
 
-$("f").onsubmit = async e => {
-  e.preventDefault();
-
-  const q = $("q").value.trim();
-  if (!q) return;
-  document.body.classList.remove("home");  // the start page becomes the results page
-
-  $("results").classList.add("loading");  // dim the old results until the new ones arrive
-  const started = performance.now();
-
+// The search lives in the address bar (/?q=asthma&zim=...), so Back, bookmarks and shared links work.
+function searchParams(q) {
   const params = new URLSearchParams({q});
   const ticked = boxes().filter(b => b.checked);
   if (ticked.length < boxes().length)  // all ticked (or none): send no zim, which searches everything
     for (const box of ticked) params.append("zim", box.value);  // ?zim=a&zim=b
+  return params;
+}
+
+$("f").onsubmit = e => {
+  e.preventDefault();
+  const q = $("q").value.trim();
+  if (!q) return;
+  const params = searchParams(q);
+  if (location.search !== "?" + params) history.pushState(null, "", "?" + params);
+  search(q, params);
+};
+
+// Show what the address bar says: the start page, or a search (on load, Back and Forward).
+async function fromAddress() {
+  const url = new URLSearchParams(location.search), q = (url.get("q") || "").trim();
+  if (!q) {
+    document.body.classList.add("home");
+    $("q").value = ""; hasText();
+    $("status").textContent = ""; $("results").innerHTML = "";
+    return;
+  }
+  await pickerReady;
+  const zims = url.getAll("zim");
+  for (const box of boxes()) box.checked = !zims.length || zims.includes(box.value);
+  if (boxes().length) updateSummary();
+  $("q").value = q; hasText();
+  search(q, url);
+}
+addEventListener("popstate", fromAddress);
+fromAddress();
+
+async function search(q, params) {
+  document.body.classList.remove("home");  // the start page becomes the results page
+  document.title = `${q} - zimantic`;
+  $("results").classList.add("loading");  // dim the old results until the new ones arrive
+  const started = performance.now();
+
   const r = await fetch("/api/search?" + params).catch(() => ({ ok: false }));
 
   $("results").classList.remove("loading");
   if (!r.ok) { $("status").textContent = "Search failed. Is the server still running?"; return; }
   const results = await r.json();
+  await libraryReady;
 
   const seconds = ((performance.now() - started) / 1000).toFixed(2);
   $("status").textContent = results.length ? `${results.length} results (${seconds} seconds)` : `No results for “${q}”.`;
   $("results").innerHTML = results.map((x, k) => resultHTML(x, k, q)).join("");
-};
+  scrollTo(0, 0);
+}
 
 /* ---------- ⋮ popovers: one open at a time; a click elsewhere or Escape closes it */
 function closePops(except) {
