@@ -48,6 +48,11 @@ questions and descriptions.
 - it takes the first `<p>` with at least 50 characters, so pages that open with a one-liner like
   "Mercury may refer to:" (disambiguation pages, lists) are stored as title-only;
 - it skips stylesheets, scripts and footnote markers like `[1]` inside the paragraph;
+- it skips paragraphs that aren't the page's own: notices (license lines, "JavaScript is disabled"), menus and
+  breadcrumbs ("Cookbook | Recipes | Ingredients | …");
+- a page with no such `<p>` takes its first text block of 50+ characters instead (a `<div>`, list item or table
+  cell outside the page's menus, header and footer): quotes, recipe ingredients and course pages keep their
+  text there;
 - it keeps at most 1,000 characters.
 
 **The article's picture.** The build also keeps one picture per article, shown next to its search result: the
@@ -57,7 +62,7 @@ Only the image's entry number is stored (about 80 KB for 6,000 pictures). Indexe
 pictures until rebuilt.
 
 **Other ZIMs** (Stack Exchange, Gutenberg, TED, …) aren't refused: `build` runs on any ZIM and applies the same
-first-paragraph rule to every HTML page. But nothing has been tuned or tested for them, so results depend on how
+rules to every HTML page. Beyond the rules above, nothing has been tuned for them, so results depend on how
 each site lays out its pages. PDFs inside a ZIM are skipped.
 
 **TED talks** are the exception: their pages list the title in ~25 languages before anything else, so the
