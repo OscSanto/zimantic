@@ -51,7 +51,7 @@ questions and descriptions.
 - it skips paragraphs that aren't the page's own: notices (license lines, "JavaScript is disabled"), menus and
   breadcrumbs ("Cookbook | Recipes | Ingredients | …"), and text many pages share (a site's menu, a banner, a
   section label), found by reading a sample of up to 2,000 pages before the build;
-- a page with no such `<p>` takes its first text block of 50+ characters instead (a `<div>`, list item or table
+- a page with no such `<p>` takes its first text block of 100+ characters instead (a `<div>`, list item or table
   cell outside the page's menus, header and footer): quotes, recipe ingredients and course pages keep their
   text there;
 - it keeps at most 1,000 characters.

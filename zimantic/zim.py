@@ -12,6 +12,8 @@ from libzim.reader import Archive, set_cluster_cache_max_size
 set_cluster_cache_max_size(1 << 20) # 1*2^20 = ~1MB
 
 MIN_LEAD = 50    # shorter first paragraphs? -> page searchable by title only
+MIN_BLOCK = 100  # text blocks are taken only from this length: shorter ones were mostly profile lines
+                 # ("Member since 2013, 8 profile views"), reference lines and lists of links
 MAX_LEAD = 1000  # characters kept for display; the model reads at most 256 tokens anyway
 
 REFRESH = re.compile(rb"http-equiv=\"refresh\" content=\"0;\s*URL='?([^'\"]+)", re.I)
@@ -25,7 +27,7 @@ class _Found(Exception): # stop feed() early
 #     shared_texts() before the build, by reading a sample of pages
 #   - notices and menus, by their form (NOTICE, looks_like_menu): in a ZIM of a few dozen pages nothing is
 #     "shared by many", so a license line or "JavaScript is disabled" has to be recognised by itself
-# A page with no such <p> takes its first text block of 50+ characters instead: a <div>, <li>, <td>... outside
+# A page with no such <p> takes its first text block of 100+ characters instead: a <div>, <li>, <td>... outside
 # the page's menus, header and footer. Quotes (Wikiquote), recipe ingredients (Wikibooks) and course pages
 # (Open edX) keep their text in those, not in <p>.
 BLOCKS = {"div", "li", "td", "th", "dd", "dt", "section", "blockquote", "article", "main", "pre"}
@@ -134,7 +136,7 @@ class _PageText(HTMLParser):
                 return
             while len(self.blocks) > k:
                 text = " ".join("".join(self.blocks.pop()[1]).split())
-                if len(text) >= MIN_LEAD:
+                if len(text) >= MIN_BLOCK:
                     text = text[:MAX_LEAD]
                     if self.keep_all:
                         self.block_texts.append(text)
