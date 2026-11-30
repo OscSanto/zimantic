@@ -49,7 +49,8 @@ questions and descriptions.
   "Mercury may refer to:" (disambiguation pages, lists) are stored as title-only;
 - it skips stylesheets, scripts and footnote markers like `[1]` inside the paragraph;
 - it skips paragraphs that aren't the page's own: notices (license lines, "JavaScript is disabled"), menus and
-  breadcrumbs ("Cookbook | Recipes | Ingredients | …");
+  breadcrumbs ("Cookbook | Recipes | Ingredients | …"), and text many pages share (a site's menu, a banner, a
+  section label), found by reading a sample of up to 2,000 pages before the build;
 - a page with no such `<p>` takes its first text block of 50+ characters instead (a `<div>`, list item or table
   cell outside the page's menus, header and footer): quotes, recipe ingredients and course pages keep their
   text there;

@@ -3,6 +3,7 @@
 Rerunning an unfinished build resumes where it stopped. To rebuild, delete both files first.
 
 How a build runs (each step is explained where it happens):
+    0. read a sample of pages to find text many pages share (zim.shared_texts), so no page gets it as its text
     1. read entries in the order the ZIM stores them (zim.storage_order)
     2. collect a "window" of WINDOW articles, sort it by token count, cut it into batches of about
        embedding_batch_tokens tokens each
@@ -18,7 +19,7 @@ import faiss
 import numpy as np
 from tqdm import tqdm
 from libzim.reader import Archive
-from .zim import read_entry, storage_order_and_page_sizes
+from .zim import read_entry, shared_texts, storage_order_and_page_sizes
 
 SCHEMA = """
 CREATE VIRTUAL TABLE IF NOT EXISTS docs USING fts5(
@@ -129,11 +130,15 @@ def build(zim_path: Path, index_dir, embedder, batch_tokens: int, workers: int) 
         order, sizes = storage_order_and_page_sizes(zim)
         progress = tqdm(total=int(sizes.sum(dtype=np.int64)), initial=int(sizes[:start].sum(dtype=np.int64)),
                         desc=zim_path.stem, bar_format="{desc}: {percentage:3.0f}%|{bar}| [{elapsed}<{remaining}]")
+        shared = shared_texts(zim, order, sizes)
     else:  # an old unfinished build in id order: one step per entry, as before
+        shared = shared_texts(zim, *storage_order_and_page_sizes(zim))
         order, sizes = None, None
         progress = tqdm(total=zim.entry_count, initial=start, desc=zim_path.stem)
+    if shared:
+        tqdm.write(f"{zim_path.stem}: {len(shared)} texts shared by many pages, not used as any page's text")
     for rows, vectors, next_position in embed_windows(zim, order, start, zim.entry_count, embedder,
-                                                      batch_tokens, workers, progress, sizes):
+                                                      batch_tokens, workers, progress, sizes, shared):
         _save(db, rows, vectors, next_position)
     progress.close()
 
@@ -168,11 +173,12 @@ def release_memory() -> None:
 
 
 def embed_windows(zim, order, start: int, stop: int, embedder, batch_tokens: int, workers: int, progress=None,
-                  steps=None):
+                  steps=None, shared=frozenset()):
     """Read entries order[start:stop] and yield (rows, vectors, next_position) one window at a time, in order.
 
     order: entry ids in reading order (from storage_order), or None for id order.
     progress: a tqdm bar, advanced by steps[position] per entry (or by 1 when steps is None).
+    shared: texts many pages share (zim.shared_texts), never taken as a page's text.
     rows: every indexable entry of the window, including redirects and title-only pages (no vector).
     vectors: {entry id: vector} for the rows that have a first paragraph.
 
@@ -215,7 +221,7 @@ def embed_windows(zim, order, start: int, stop: int, embedder, batch_tokens: int
         for position in range(start, stop):
             i = int(order[position]) if order is not None else position
             try:
-                row = read_entry(zim, i)
+                row = read_entry(zim, i, shared)
             except Exception as e:  # one corrupt entry shouldn't stop a days-long build
                 tqdm.write(f"skipping entry {i}: {e}")
                 row = None

@@ -20,8 +20,11 @@ class _Found(Exception): # stop feed() early
     pass
 
 # ---------- What text a page gets
-# The first <p> of 50+ characters, as before, except text that isn't the page's own: notices and menus,
-# recognised by their form (NOTICE, looks_like_menu), like a license line or "JavaScript is disabled".
+# The first <p> of 50+ characters, as before, except text that isn't the page's own:
+#   - text many pages share (a site's menu, a "please update" banner, a section label): found by
+#     shared_texts() before the build, by reading a sample of pages
+#   - notices and menus, by their form (NOTICE, looks_like_menu): in a ZIM of a few dozen pages nothing is
+#     "shared by many", so a license line or "JavaScript is disabled" has to be recognised by itself
 # A page with no such <p> takes its first text block of 50+ characters instead: a <div>, <li>, <td>... outside
 # the page's menus, header and footer. Quotes (Wikiquote), recipe ingredients (Wikibooks) and course pages
 # (Open edX) keep their text in those, not in <p>.
@@ -54,8 +57,8 @@ def looks_like_menu(text: str) -> bool:
     return len(parts) >= 2 and all(LABEL.match(part) for part in parts)
 
 
-def not_own_text(text: str) -> bool:
-    return looks_like_menu(text) or (len(text) <= NOTICE_MAX and NOTICE.search(text) is not None)
+def not_own_text(text: str, shared) -> bool:
+    return text in shared or looks_like_menu(text) or (len(text) <= NOTICE_MAX and NOTICE.search(text) is not None)
 
 
 class _PageText(HTMLParser):
@@ -70,8 +73,10 @@ class _PageText(HTMLParser):
     """
 
     # The handle_* methods are called by feed() in the order the HTML has.
-    def __init__(self):
+    def __init__(self, shared=frozenset(), keep_all=False):
         super().__init__()
+        self.shared = shared
+        self.keep_all = keep_all  # for shared_texts(): collect the first candidates instead of stopping at one
         self.in_p = False
         self.skipping = []  # open <style>, <script> or footnote <sup> tags
 
@@ -84,6 +89,8 @@ class _PageText(HTMLParser):
         self.blocks = []  # open text blocks: [tag, pieces of their own text]
         self.block = ""   # the first text block of the page's own, in case no <p> is
         self.lead = ""    # final answer
+        self.paragraph_texts = []  # keep_all: the page's first <p> texts of MIN_LEAD+ characters...
+        self.block_texts = []      # ...and its first block texts
 
     # Called at every opening tag.
     def handle_starttag(self, tag, attrs):
@@ -107,7 +114,12 @@ class _PageText(HTMLParser):
             text = " ".join("".join(self.text).split())  # glue the pieces, collapse newlines/extra spaces
             if len(text) >= MIN_LEAD:
                 text = text[:MAX_LEAD]
-                if not not_own_text(text):
+                if self.keep_all:
+                    self.paragraph_texts.append(text)
+                    if (len(self.paragraph_texts) == SAMPLE_PARAGRAPHS
+                            or len(self.paragraph_texts) + len(self.block_texts) >= SAMPLE_TEXTS):
+                        raise _Found
+                elif not not_own_text(text, self.shared):
                     self.lead = text
                     raise _Found  # done: skip the rest of the article
             # too short ("Mercury may refer to:"), or not the page's own: wait for the next <p>
@@ -124,7 +136,11 @@ class _PageText(HTMLParser):
                 text = " ".join("".join(self.blocks.pop()[1]).split())
                 if len(text) >= MIN_LEAD:
                     text = text[:MAX_LEAD]
-                    if not self.block and not not_own_text(text):
+                    if self.keep_all:
+                        self.block_texts.append(text)
+                        if len(self.paragraph_texts) + len(self.block_texts) >= SAMPLE_TEXTS:
+                            raise _Found
+                    elif not self.block and not not_own_text(text, self.shared):
                         self.block = text
 
     def handle_data(self, data):
@@ -132,7 +148,7 @@ class _PageText(HTMLParser):
             return
         if self.in_p:
             self.text.append(data)
-        elif self.blocks and not self.chrome and not self.block:
+        elif self.blocks and not self.chrome and (self.keep_all or not self.block):
             for block in self.blocks:  # every open block: a block's text includes its links, <b>, inner blocks...
                 block[1].append(data)       # ...but not its <p>s: text in a <p> is the <p>'s
 
@@ -149,11 +165,68 @@ def _parse(html: bytes, parser: _PageText) -> _PageText:
     return parser
 
 
-def first_paragraph(html: bytes) -> str:
+def first_paragraph(html: bytes, shared=frozenset()) -> str:
     """The page's text: its first <p> of its own, else its first text block of its own; "" for a title-only page."""
-    parser = _parse(html, _PageText())
+    parser = _parse(html, _PageText(shared))
     return parser.lead or parser.block
 
+
+SAMPLE = 2000    # pages read before a build to find shared text (all pages of a small ZIM)
+SAMPLE_PARAGRAPHS = 50  # per sampled page, texts up to its 50th <p> or 60th text: a page's text comes from there
+SAMPLE_TEXTS = 60         # (an Open edX page lists the course's 38 section labels as <p>s before its own text)
+SHARED_ROUNDS = 100       # each round can only find the next label down such a list
+SHARED_MAX = 10  # text on more than this many pages is a site's own, not a page's (as for pictures)
+
+
+def shared_texts(zim: Archive, order: np.ndarray, sizes: np.ndarray) -> frozenset:
+    """Texts that many pages would take as their text: a site's menu, a banner, a section label on every page.
+
+    Read from up to SAMPLE HTML pages spread evenly over the ZIM, in storage order, before the build: the
+    build embeds pages as it reads them, so it has to know beforehand. In a small ZIM that is every page, and
+    text more than min(10, a quarter of the pages) of them would take is shared. In a sample, text 3 or more
+    sampled pages would take is: ~0.15% of the ZIM's pages, at least 2,000 pages in full Wikipedia. Text
+    shared by fewer pages than the sample can see stays, as before.
+
+    Only the text a page would take counts, not every paragraph on it: a Stack Exchange tag page quotes the
+    start of each question in it, and counting those made questions lose their own first paragraph. So the
+    choice is played out on the sample: count what each page takes, call text many take shared, and again
+    for the pages whose text that removed (a page under a banner and a menu loses both), until nothing new is
+    found (at most SHARED_ROUNDS times).
+    The same sample is read every time, so a resumed build uses the same set.
+    """
+    pages = order[sizes >= 2000]  # smaller pages are mostly redirect stubs
+    if len(pages) > SAMPLE:
+        pages = pages[np.linspace(0, len(pages) - 1, SAMPLE).astype(np.int64)]
+        many = 3
+    else:
+        many = min(SHARED_MAX, max(2, len(pages) // 4)) + 1
+    sampled = []
+    for i in pages:
+        try:
+            html = bytes(zim.get_entry_by_id(int(i)).get_item().content)
+        except Exception:
+            continue
+        parser = _parse(html, _PageText(keep_all=True))
+        sampled.append((parser.paragraph_texts, parser.block_texts))
+
+    def takes(paragraphs, blocks, shared):  # as first_paragraph() would choose
+        for text in paragraphs:
+            if not not_own_text(text, shared):
+                return text
+        return next((text for text in blocks if not not_own_text(text, shared)), None)
+
+    shared = frozenset()
+    for _ in range(SHARED_ROUNDS):
+        counts = {}
+        for paragraphs, blocks in sampled:
+            text = takes(paragraphs, blocks, shared)
+            if text:
+                counts[text] = counts.get(text, 0) + 1
+        found = {text for text, n in counts.items() if n >= many}
+        if not found:
+            break
+        shared |= found
+    return shared
 
 
 # ---------- The article's picture, shown next to its search result
@@ -275,13 +348,14 @@ def storage_order_and_page_sizes(zim: Archive) -> tuple[np.ndarray, np.ndarray]:
     return np.array(ids, dtype=np.uint32), np.array(sizes, dtype=np.uint32)
 
 
-def read_entry(zim: Archive, i: int):
+def read_entry(zim: Archive, i: int, shared=frozenset()):
     """Return (id, title, lead, path, target_id, image ids, video seconds) for an HTML page, or None.
 
     Redirects (real ones, and small meta refresh pages) get lead "" and the
     path and id of the page they point to, so they are searchable by title only.
     image ids: the page's candidate pictures (image_candidates), [] for redirects.
     video seconds: the length of the page's video (video_seconds), None for pages without one.
+    shared: texts many pages share (shared_texts), never taken as a page's text.
     """
     entry = zim.get_entry_by_id(i)
     if entry.is_redirect:
@@ -302,6 +376,6 @@ def read_entry(zim: Archive, i: int):
             return None
         target = zim.get_entry_by_path(path)
         return i, entry.title, "", target.path, target._index, [], None
-    lead = page_description(html) or first_paragraph(html)
+    lead = page_description(html) or first_paragraph(html, shared)
     return (i, entry.title, lead, entry.path, None, image_candidates(zim, html, entry.path),
             video_seconds(zim, html, entry.path))
