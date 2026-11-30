@@ -279,6 +279,23 @@ It runs the real build loop on a slice of the ZIM, writes nothing, and prints on
 settings, articles/s, peak RAM and the estimated embedding time for the whole ZIM. Flags (`--workers`,
 `--threads`, `--batch-tokens`, `--order id`) try other settings. Please share rows from machines not listed yet.
 
+## 10. Finding shared text before a build
+
+Before embedding, a build reads up to 2,000 pages spread over the ZIM to find text many pages share (a site
+menu, a banner, a section label), so no page gets it as its text (`zim.shared_texts`). It parses at most 50
+paragraphs or 60 text blocks per page and runs once per build:
+
+| ZIM | Pages | Sampling | Texts found |
+|---|---|---|---|
+| TED ocean | 195 | 0.3 s | 0 |
+| Stack Exchange cooking | 63,608 | 8 s | 39 |
+| Wikibooks | 102,034 | 12 s | 12 |
+| WikiMed | 71,520 | 23 s | 0 |
+| Wikipedia astronomy (maxi) | 28,443 | 30 s | 0 |
+| Full English Wikipedia (nopic) | 19.7M entries | 24 s | 0 |
+
+Under 30 s everywhere: a few percent of a small ZIM's build, nothing on a large one. Embedding speed is unchanged.
+
 ## Things that made no difference
 
 | Tried | Result |
