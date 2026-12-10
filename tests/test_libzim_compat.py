@@ -1,5 +1,7 @@
 """Contract checks for the libzim entry and search adapters."""
 
+import subprocess
+import sys
 import tomllib
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,24 +17,68 @@ from zimantic.libzim_compat import (
 )
 
 
-def test_libzim_dependency_requires_modern_api():
+def test_content_reader_accepts_missing_optional_cluster_cache_api():
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "from libzim import reader; "
+                "setattr(reader, 'set_cluster_cache_max_size', None); "
+                "delattr(reader, 'set_cluster_cache_max_size'); "
+                "import zimantic.content.reader"
+            ),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_entry_lookup_supports_legacy_bindings():
+    archive = SimpleNamespace(_get_entry_by_id=lambda entry_id: ("entry", entry_id))
+    assert get_entry_by_id(archive, 3) == ("entry", 3)
+
+
+def test_libzim_dependency_markers():
     with (Path(__file__).parents[1] / "pyproject.toml").open("rb") as file:
         dependencies = tomllib.load(file)["project"]["dependencies"]
-    applicable = [
+    requirements = [
         Requirement(dep)
         for dep in dependencies
         if dep.startswith("libzim")
     ]
-    assert len(applicable) == 1
-    requirement = applicable[0]
-    assert requirement.marker is None
-    assert Version("4.1.0") in requirement.specifier
-    assert Version("3.6.0") not in requirement.specifier
+
+    def applicable(machine):
+        return [
+            requirement
+            for requirement in requirements
+            if requirement.marker is None
+            or requirement.marker.evaluate({"platform_machine": machine})
+        ]
+
+    armhf = applicable("armhf")
+    assert len(armhf) == 1
+    assert Version("3.6.0") in armhf[0].specifier
+    assert Version("4.1.0") in armhf[0].specifier
+
+    x86_64 = applicable("x86_64")
+    assert len(x86_64) == 2
+    assert all(Version("4.1.0") in requirement.specifier for requirement in x86_64)
+    assert not all(Version("3.6.0") in requirement.specifier for requirement in x86_64)
 
 
 def test_entry_lookup_uses_the_public_api():
     archive = SimpleNamespace(get_entry_by_id=lambda entry_id: ("entry", entry_id))
     assert get_entry_by_id(archive, 3) == ("entry", 3)
+
+
+def test_search_results_supports_legacy_bindings():
+    search = SimpleNamespace(
+        getResults=lambda start, count: ["alpha"][start:start + count],
+    )
+    assert search_results(search, 0, 1) == [{"path": "alpha", "title": ""}]
 
 
 def test_search_results_normalizes_native_results():
