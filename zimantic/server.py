@@ -1,15 +1,16 @@
 import threading
 from pathlib import Path
+from urllib.parse import quote
 import uvicorn
 #localhost:8090/docs
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 STATIC = Path(__file__).parent / "static"  # the search page: index.html, app.css, app.js
 
 
-def serve(searchClass, port: int) -> None:
+def create_app(searchClass) -> FastAPI:
     app = FastAPI(title="zimantic")
     lock = threading.Lock()  # one search at a time keeps RAM predictable on the Pi
 
@@ -54,5 +55,23 @@ def serve(searchClass, port: int) -> None:
         with lock:
             return searchClass.search(q, zim, limit)
 
+    # The built-in article viewer: result links open here when kiwix_url is empty. Serves anything inside a
+    # searched ZIM (pages, styles, scripts, images), like kiwix-serve's /content/<zim>/<path>. Entries never
+    # change inside a ZIM file, so browsers may keep them a day. Not under the search lock, like /api/image.
+    @app.get("/content/{name}", include_in_schema=False)
+    @app.get("/content/{name}/{path:path}", include_in_schema=False)
+    def content(name: str, path: str = ""):
+        found = searchClass.article(name, path)
+        if not found:
+            raise HTTPException(404, "no such page in this ZIM")
+        if found[0] == "redirect":
+            return RedirectResponse(f"/content/{quote(name)}/{quote(found[1])}", status_code=302)
+        _, body, mimetype = found
+        return Response(body, media_type=mimetype, headers={"Cache-Control": "max-age=86400"})
+
+    return app
+
+
+def serve(searchClass, port: int) -> None:
     # 0.0.0.0: reachable from other devices on the network, not only this machine.
-    uvicorn.run(app, host="0.0.0.0", port=port, log_level="warning")
+    uvicorn.run(create_app(searchClass), host="0.0.0.0", port=port, log_level="warning")

@@ -29,9 +29,9 @@ index_dir: ./indexes
 # Reachable from other devices on the network.
 port: 8090
 
-# Where result links open the article, served by kiwix-serve (optional; search works without it).
-# Links become <kiwix_url>/<zim name>/<article path>. Use this machine's address instead of
-# localhost if people open the search page from other devices.
+# Where result links open the article. Empty: Zimantic opens it itself, at /content/<zim name>/<article path>.
+# Set to where kiwix-serve runs to open articles there instead: links become <kiwix_url>/<zim name>/<article path>.
+# Use this machine's address instead of localhost if people open the search page from other devices.
 kiwix_url: http://localhost:8080/content
 
 # ---------------------------------------------------------------------------------------------
