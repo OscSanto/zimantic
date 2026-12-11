@@ -27,8 +27,8 @@ as a Raspberry Pi Zero 2 W.
 - **Lightweight and offline**: runs on low resource devices, such as on a Raspberry Pi Zero 2 W (512 MB RAM), using ~250–300 MB while serving.
 - **Web page and JSON API**: search from any browser on the network, or from your own programs.
 
-Zimantic finds articles; [kiwix-serve](https://kiwix.org/en/applications/) displays them. Searching itself does not
-require Kiwix, but serving the article pages does, so Zimantic works alongside Kiwix rather than replacing it.
+Zimantic finds articles and can open them itself. If [kiwix-serve](https://kiwix.org/en/applications/) runs with
+the same ZIMs, results open there instead, so Zimantic works alongside Kiwix rather than replacing it.
 
 # How it works
 
@@ -187,8 +187,8 @@ languages may contain mistakes.
 - A 64-bit OS (libzim has no 32-bit builds; on a Raspberry Pi, use 64-bit Raspberry Pi OS)
 - About 120 MB for the embedding model, plus your ZIM files
 - Wikipedia-style ZIM files (Zimantic relies on their predictable HTML structure to find the first paragraph)
-- *Searching does not require Kiwix.* To open the articles from the result links, run
-  [kiwix-serve](https://kiwix.org/en/applications/) with the same ZIMs (set its address as `kiwix_url` in `config.yaml`).
+- *Kiwix is optional.* Results open in Zimantic's own article viewer, or in
+  [kiwix-serve](https://kiwix.org/en/applications/) when it runs with the same ZIMs (its address is `kiwix_url` in `config.yaml`).
 
 ## Where your files go
 
@@ -239,8 +239,8 @@ Your files are somewhere else (a USB drive, another disk)? Point `zim_dir`, `mod
    or [download.kiwix.org/zim](https://download.kiwix.org/zim/).
 
 5. **Check `config.yaml`.** If you used the folders above, nothing needs changing. Otherwise point
-   `zim_dir` / `model_dir` / `index_dir` at your folders. To open articles from the results, set
-   `kiwix_url` to where kiwix-serve runs.
+   `zim_dir` / `model_dir` / `index_dir` at your folders. If kiwix-serve runs somewhere other than
+   `localhost:8080`, set `kiwix_url` to it.
 
 6. **Check that it runs:**
 
@@ -259,12 +259,17 @@ python -m zimantic serve                                      # web page on http
 The name is the ZIM's file name without `.zim` (for `zims/wikipedia_en_medicine_maxi_2026-04.zim`,
 use `wikipedia_en_medicine_maxi_2026-04`).
 
-To open articles from the results, run kiwix-serve with the same ZIMs, in a second terminal:
+Results open in Zimantic's own article viewer (`/content/<zim>/<path>`). To open them in kiwix-serve instead,
+with its toolbar, run it with the same ZIMs in a second terminal:
 
 ```bash
 sudo apt install kiwix-tools             # Debian/Ubuntu/Raspberry Pi OS; other systems: kiwix.org/en/applications
 kiwix-serve --port 8080 zims/*.zim       # matches the default kiwix_url in config.yaml
 ```
+
+Zimantic asks kiwix-serve which ZIMs it serves when it starts and each time the search page loads (0.3 s at most).
+Results from those ZIMs open in kiwix-serve; the rest, or all of them while kiwix-serve isn't running, open in Zimantic.
+To always use Zimantic's viewer, leave `kiwix_url` empty.
 
 If a build stops, run it again and it will automatically pick up where it left off.
 
@@ -286,6 +291,7 @@ The server reads everything below when it starts, so restart it after building a
 | `GET /api/zims` | names of the indexed ZIMs |
 | `GET /api/library` | one object per ZIM in `zim_dir` or `index_dir`, from its own metadata (example below) |
 | `GET /api/zims/<name>/icon` | the ZIM's 48x48 logo (PNG), or 404 if it has none |
+| `GET /content/<name>/<path>` | anything inside a searched ZIM (pages, styles, images, videos with byte ranges): the built-in article viewer. `/content/<name>/` opens the ZIM's front page |
 | `GET /api/image?zim=<name>&path=<path>` | an image from inside the ZIM (only images), the `image` URL of a result. `image` is `null` when the article has no picture. `duration` is a video page's length in seconds (TED talks), `null` for other pages |
 
 ```json
