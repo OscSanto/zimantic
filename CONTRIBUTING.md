@@ -27,8 +27,8 @@ or `git pull upstream main`).
 ## Before you open a pull request
 
 - **Tests:** if you add or change behaviour that can be tested, add tests in `tests/` (pytest) and make
-  sure `python -m pytest` passes. (The project doesn't have a test suite yet; the first PR to add one
-  is welcome.)
+  sure `python -m pytest` passes. Install the test tools once with `pip install -r requirements-dev.txt`.
+  The tests make a tiny ZIM on the fly, so they need no ZIM files, model or index.
 - **Evaluation, for ranking or indexing changes:** measure `main` and your branch on the same machine,
   with the same ZIM files, and include the comparison in the PR (see
   [evaluation/README.md](evaluation/README.md)):

@@ -9,6 +9,7 @@ import faiss
 from libzim.search import Query, Searcher
 from libzim.reader import Archive
 
+from . import kiwix
 from .library import library_icon, library_info
 
 
@@ -21,6 +22,7 @@ class Search:
         self.icons = {}    # zim name -> (logo bytes, mime type), a few KB each
         self.pictures = set()  # zim names whose index has an images table (built by a version that keeps them)
         self.videos = set()    # zim names whose index has a videos table (lengths of video pages)
+        self.on_kiwix = set()  # zim names kiwix-serve serves right now (check_kiwix); the rest open built in
 
         # establish sqlite conn to `astronomy.sqlite` containing: title, 1st para, paths, redirect targets, FTS5 title index.
         #FAISS index, conn, libzim's cluster cache should be preserved (file in OS cache (cached vs dry run: ~10ms vs 165ms for reading header AND ~5m vs 40ms for Searcher + query)
@@ -210,9 +212,18 @@ class Search:
         
         title, lead, path, _target, rowid = row
 
-        # serve kiwix clickable title.
-        url = f"{self.cfg['kiwix_url'].rstrip('/')}/{quote(name)}/{quote(path)}"
-        return {"title": title, "lead": lead, "zim": name, "path": path, "url": url, "score": 0.0, "row": rowid}
+        return {"title": title, "lead": lead, "zim": name, "path": path, "url": self._article_url(name, path),
+                "score": 0.0, "row": rowid}
+
+    def check_kiwix(self) -> None:
+        """Ask kiwix-serve (kiwix_url) which searched ZIMs it serves. Called at start-up and on each page load."""
+        self.on_kiwix = kiwix.served(self.cfg.get("kiwix_url"), list(self.indexes))
+
+    def _article_url(self, name: str, path: str) -> str:
+        """Where a result opens: kiwix-serve if it serves this ZIM, else the built-in viewer (server.py /content)."""
+        if name in self.on_kiwix:
+            return f"{self.cfg['kiwix_url'].rstrip('/')}/{quote(name)}/{quote(path)}"
+        return f"/content/{quote(name)}/{quote(path)}"
 
     def _picture(self, name: str, rowid: int) -> str | None:
         """URL of the article's picture (build._write_images), served by /api/image; None if it has none.
@@ -244,3 +255,30 @@ class Search:
         if not item.mimetype.startswith("image/"):
             return None
         return bytes(item.content), item.mimetype
+
+    def article(self, name: str, path: str) -> tuple | None:
+        """What the built-in viewer shows for /content/<name>/<path>, from a searched ZIM.
+
+        ("redirect", path) for a redirect entry, and for path "" (the ZIM's front page): the browser is sent to
+        the real path, so the page's relative links (to other articles, styles, images) resolve next to it.
+        ("item", bytes, mime type) for anything else: articles, styles, scripts, images, videos. None if missing.
+        """
+        zimArchive = self.indexes[name][2] if name in self.indexes else None
+        if not zimArchive:
+            return None
+        if not path:
+            if not zimArchive.has_main_entry:
+                return None
+            entry = zimArchive.main_entry
+        elif zimArchive.has_entry_by_path(path):
+            entry = zimArchive.get_entry_by_path(path)
+        else:
+            return None
+        if entry.is_redirect or not path:
+            for _ in range(10):  # follow a chain of redirects, but never loop forever
+                if not entry.is_redirect:
+                    break
+                entry = entry.get_redirect_entry()
+            return "redirect", entry.path
+        item = entry.get_item()
+        return "item", bytes(item.content), item.mimetype
