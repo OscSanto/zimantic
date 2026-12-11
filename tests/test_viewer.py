@@ -37,8 +37,9 @@ def test_link_opens_built_in_viewer_without_kiwix_url(search):
     assert search._articleRow("tiny", 1)["url"] == "/content/tiny/Rainbow"
 
 
-def test_link_opens_kiwix_when_kiwix_url_is_set(search):
+def test_link_opens_kiwix_when_it_serves_the_zim(search):
     search.cfg["kiwix_url"] = "http://box.local:8080/content/"
+    search.on_kiwix = {"tiny"}
     assert search._articleRow("tiny", 1)["url"] == "http://box.local:8080/content/tiny/Rainbow"
 
 

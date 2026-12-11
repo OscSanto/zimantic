@@ -9,6 +9,7 @@ import faiss
 from libzim.search import Query, Searcher
 from libzim.reader import Archive
 
+from . import kiwix
 from .library import library_icon, library_info
 
 
@@ -21,6 +22,7 @@ class Search:
         self.icons = {}    # zim name -> (logo bytes, mime type), a few KB each
         self.pictures = set()  # zim names whose index has an images table (built by a version that keeps them)
         self.videos = set()    # zim names whose index has a videos table (lengths of video pages)
+        self.on_kiwix = set()  # zim names kiwix-serve serves right now (check_kiwix); the rest open built in
 
         # establish sqlite conn to `astronomy.sqlite` containing: title, 1st para, paths, redirect targets, FTS5 title index.
         #FAISS index, conn, libzim's cluster cache should be preserved (file in OS cache (cached vs dry run: ~10ms vs 165ms for reading header AND ~5m vs 40ms for Searcher + query)
@@ -213,11 +215,14 @@ class Search:
         return {"title": title, "lead": lead, "zim": name, "path": path, "url": self._article_url(name, path),
                 "score": 0.0, "row": rowid}
 
+    def check_kiwix(self) -> None:
+        """Ask kiwix-serve (kiwix_url) which searched ZIMs it serves. Called at start-up and on each page load."""
+        self.on_kiwix = kiwix.served(self.cfg.get("kiwix_url"), list(self.indexes))
+
     def _article_url(self, name: str, path: str) -> str:
-        """Where a result opens: kiwix-serve when kiwix_url is set, else the built-in viewer (server.py /content)."""
-        kiwix = self.cfg.get("kiwix_url")
-        if kiwix:
-            return f"{kiwix.rstrip('/')}/{quote(name)}/{quote(path)}"
+        """Where a result opens: kiwix-serve if it serves this ZIM, else the built-in viewer (server.py /content)."""
+        if name in self.on_kiwix:
+            return f"{self.cfg['kiwix_url'].rstrip('/')}/{quote(name)}/{quote(path)}"
         return f"/content/{quote(name)}/{quote(path)}"
 
     def _picture(self, name: str, rowid: int) -> str | None:

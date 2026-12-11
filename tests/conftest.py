@@ -55,5 +55,5 @@ def search(tiny_zim):
     db.execute("INSERT INTO docs VALUES ('Rainbow', 'An optical effect.', 'Rainbow', NULL)")
     s.cfg = {"results": 20, "kiwix_url": ""}
     s.indexes = {"tiny": (db, None, Archive(str(tiny_zim)), None)}
-    s.library, s.icons, s.pictures, s.videos = {}, {}, set(), set()
+    s.library, s.icons, s.pictures, s.videos, s.on_kiwix = {}, {}, set(), set(), set()
     return s

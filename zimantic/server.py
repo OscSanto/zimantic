@@ -14,8 +14,11 @@ def create_app(searchClass) -> FastAPI:
     app = FastAPI(title="zimantic")
     lock = threading.Lock()  # one search at a time keeps RAM predictable on the Pi
 
+    # Each page load asks kiwix-serve again which ZIMs it serves (at most 0.3 s), so the results' links follow
+    # it: to kiwix-serve while it runs, to the built-in viewer (/content below) when it doesn't.
     @app.get("/", include_in_schema=False)
     def page():
+        searchClass.check_kiwix()
         return FileResponse(STATIC / "index.html")
 
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
@@ -103,5 +106,9 @@ def _byte_range(header: str | None, size: int) -> tuple[int, int] | str | None:
 
 
 def serve(searchClass, port: int) -> None:
+    searchClass.check_kiwix()
+    if searchClass.cfg.get("kiwix_url"):
+        print(f"zimantic: kiwix-serve serves {len(searchClass.on_kiwix)} of {len(searchClass.indexes)} ZIMs; "
+              f"the rest open in the built-in viewer")
     # 0.0.0.0: reachable from other devices on the network, not only this machine.
     uvicorn.run(create_app(searchClass), host="0.0.0.0", port=port, log_level="warning")
