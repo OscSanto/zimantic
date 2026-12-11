@@ -24,6 +24,8 @@
   --shadow: 0 1px 6px rgba(0, 0, 0, .5); color-scheme: dark }
 
 * { box-sizing: border-box }
+/* The hidden attribute always hides, even where a rule below sets display (the More results button, type chips) */
+[hidden] { display: none !important }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.58 var(--font); transition: background .25s, color .25s }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0 }
 a { color: var(--link); text-decoration: none }
@@ -74,7 +76,6 @@ body:not(.home) .box .lead { display: none }
 .top.scrolled .tabs-wrap { border-bottom-color: transparent }
 body.home .tabs-wrap { display: none }
 .tabs { position: relative; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; min-width: 0; flex: 0 1 auto; max-width: var(--col) }
-.tabs[hidden] { display: none }
 .tab.tools { margin-left: auto; flex: none; border-radius: 8px 8px 0 0 }
 .tab.tools[aria-expanded="true"] { color: var(--fg); background: var(--chip) }
 
